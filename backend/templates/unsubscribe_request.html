@@ -4,19 +4,21 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block content %}
-{% call status_panel("info", "mail", "إدارة اشتراكك") %}
-    <p>اكتب بريدك، وسنرسل إليه رابطًا لتعديل التنبيهات أو إيقافها.</p>
-    <form id="requestForm" class="request-form" novalidate aria-labelledby="statusTitle">
+{% call status_panel("info", "mail", manage_label) %}
+    <p>أدخل البريد الذي اشتركت به لطلب رابط خاص. منه يمكنك تغيير اختياراتك وإيقاف التنبيهات أو استئنافها.</p>
+    <form id="requestForm" class="request-form" method="post" action="/api/unsubscribe-request" novalidate aria-labelledby="statusTitle">
         <div class="field">
             <label for="email">بريدك الإلكتروني</label>
             <input type="email" id="email" name="email" required dir="ltr" placeholder="name@example.com"
-                   autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"
+                   autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" disabled
                    enterkeyhint="send" data-error="emailError">
             <p class="field-error" id="emailError" hidden></p>
         </div>
         {{ form_status() }}
-        <button type="submit" class="button button--primary button--wide">أرسل الرابط</button>
+        <button type="submit" class="button button--primary button--wide" disabled>أرسل لي رابط الإدارة</button>
+        <p class="hint" data-init>تحتاج هذه الصفحة إلى جافاسكربت. إذا بقي النموذج معطّلًا، <a href="/unsubscribe-request.html">أعد تحميل الصفحة</a>.</p>
     </form>
+    <a href="/#subscribe">اشتراك جديد</a>
 {% endcall %}
 {% endblock %}
 

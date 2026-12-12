@@ -13,7 +13,14 @@ from loguru import logger
 
 from backend.config import settings
 from backend.database import get_db, User
-from backend.services.messages import BOT_COMMANDS, SERVICE_NAME, UNAUTHORIZED, home_url, manage_button
+from backend.services.messages import (
+    MANAGE_ALERTS,
+    SERVICE_NAME,
+    UNAUTHORIZED,
+    home_url,
+    manage_button,
+    unsubscribe_request_url,
+)
 from backend.services.notification_queue import send_telegram_message
 from backend.utils.security import telegram_link_code_user_id, verify_telegram_link_code
 
@@ -28,31 +35,53 @@ def _reply(chat_id: str, text: str, user: Optional[User] = None) -> None:
 def _alerts_state(user: User) -> str:
     """What this linked chat will get, in one sentence."""
     if user.unsubscribed:
-        return "اشتراكك متوقف حالياً، فلن تصلك مشاريع جديدة. يمكنك تشغيل التنبيهات من صفحة إدارة التنبيهات."
+        return "اشتراكك متوقف في كل القنوات. يمكنك استئنافه من صفحة إدارة التنبيهات."
     if not user.receive_telegram:
-        return "تنبيهات تيليجرام متوقفة في إعداداتك. يمكنك تشغيلها من صفحة إدارة التنبيهات."
-    return "ستصلك تنبيهات المشاريع الجديدة هنا."
+        return f"تنبيهات تيليجرام متوقفة. اختر تيليجرام من «{MANAGE_ALERTS}» واحفظ التغييرات."
+    return "ستصلك تنبيهات المشاريع المطابقة هنا دون انتظار موعد ملخص البريد."
+
+
+def _linked_status(user: User) -> str:
+    status = _alerts_state(user)
+    if not user.verified:
+        status += "\nعند تأكيد بريدك سنفصل هذه المحادثة لحماية حسابك. اربطها من جديد من صفحة التأكيد."
+    return status
+
+
+def _request_link() -> str:
+    return f'<a href="{escape(unsubscribe_request_url())}">طلب رابط إدارة التنبيهات بالبريد</a>'
 
 
 def _help_text(user: Optional[User]) -> str:
-    greeting = f"<b>أهلاً بك في {SERVICE_NAME}</b>"
+    greeting = f"<b>أهلًا بك في {SERVICE_NAME}</b>"
     if not user:
         return (
-            f"{greeting}\n"
-            "لربط تيليجرام، اشترك من الموقع ثم اضغط زر الربط بعد التسجيل:\n"
-            f"{escape(home_url())}"
+            f"{greeting}\nهذه المحادثة غير مرتبطة بعد.\n\n"
+            f'للبدء، <a href="{escape(home_url())}">اختر تصنيفاتك واشترك</a>، '
+            "ثم أكّد بريدك واربط تيليجرام من صفحة التأكيد.\n\n"
+            f"إذا كنت مشتركًا، اربط تيليجرام من إعداداتك.\n{_request_link()}"
         )
-    commands = "\n".join(f"/{name} - {description}" for name, description in BOT_COMMANDS)
     return (
-        f"{greeting}\n"
-        f"حسابك مرتبط بالبريد {escape(user.email)}. {_alerts_state(user)}\n\n"
-        f"{commands}"
+        f"{greeting}\nهذه المحادثة مرتبطة بحسابك. {_linked_status(user)}\n\n"
+        f"لتعديل التصنيفات أو متابعة عميل، افتح «{MANAGE_ALERTS}».\n"
+        "لفصل هذه المحادثة فقط، أرسل /stop\n"
+        "لعرض المساعدة مرة أخرى، أرسل /help"
     )
 
 
-def _link_text(user: User) -> str:
-    title = "تم الربط، لكن التنبيهات متوقفة" if user.unsubscribed else "تم الربط بنجاح"
-    return f"<b>{title}</b>\nربطنا حسابك ({escape(user.email)}). {_alerts_state(user)}"
+def _link_text(user: User, *, already_linked: bool = False) -> str:
+    title = (
+        f"تم الربط بخدمة {SERVICE_NAME} من قبل"
+        if already_linked else f"تم الربط بخدمة {SERVICE_NAME}"
+    )
+    return f"<b>{title}</b>\n{_linked_status(user)}\n\nلفصلها دون تغيير إعدادات البريد، أرسل /stop"
+
+
+def _invalid_link_text() -> str:
+    return (
+        "الرمز غير صحيح أو انتهت صلاحيته أو استُخدم من قبل. افتح إعداداتك للحصول على رابط جديد.\n"
+        f"{_request_link()}"
+    )
 
 
 @router.post("/webhook/telegram")
@@ -99,17 +128,17 @@ def _link_chat(db: Session, code: str, chat_id: str) -> None:
     user = _linkable_user(db, code)
     if not user:
         if linked and linked.id == telegram_link_code_user_id(code):
-            _reply(chat_id, _link_text(linked), linked)  # the link tapped again from its own chat
+            _reply(chat_id, _link_text(linked, already_linked=True), linked)
             return
-        _reply(chat_id, "الرمز غير صحيح أو انتهت صلاحيته. افتح رابط الربط من الموقع مرة أخرى.")
+        _reply(chat_id, _invalid_link_text())
         logger.warning(f"Invalid link code from Telegram chat_id {chat_id}")
         return
 
     if linked:
         _reply(
             chat_id,
-            f"هذه المحادثة مرتبطة بالفعل ببريد آخر ({escape(linked.email)}). "
-            "أرسل /stop لفصلها أولاً، ثم أعد المحاولة."
+            "هذه المحادثة مرتبطة بحساب آخر. لفصلها أرسل /stop\n"
+            "ثم افتح رابط تيليجرام من إعدادات الحساب الذي تريد ربطه."
         )
         logger.warning(f"Chat_id {chat_id} already linked to user {linked.email}, attempted link to {user.email}")
         return
@@ -131,16 +160,16 @@ def _link_chat(db: Session, code: str, chat_id: str) -> None:
     except IntegrityError as e:
         db.rollback()
         logger.error(f"IntegrityError linking chat_id {chat_id} to user {user.email}: {e}")
-        _reply(chat_id, "حدث خطأ أثناء ربط الحساب. حاول مرة أخرى لاحقاً.")
+        _reply(chat_id, "تعذّر ربط هذه المحادثة. حاول مرة أخرى بعد قليل.")
         return
     except Exception as e:
         db.rollback()
         logger.error(f"Unexpected error linking chat_id {chat_id} to user {user.email}: {e}")
-        _reply(chat_id, "حدث خطأ غير متوقع. حاول مرة أخرى لاحقاً.")
+        _reply(chat_id, "تعذّر ربط هذه المحادثة. حاول مرة أخرى بعد قليل.")
         return
 
     if claimed != 1:  # another chat used the code a moment earlier
-        _reply(chat_id, "الرمز غير صحيح أو انتهت صلاحيته. افتح رابط الربط من الموقع مرة أخرى.")
+        _reply(chat_id, _invalid_link_text())
         return
     db.refresh(user)
     _reply(chat_id, _link_text(user), user)
@@ -163,12 +192,13 @@ def _handle_message(message: dict, db: Session) -> dict:
             db.commit()
             _reply(
                 chat_id,
-                "<b>تم فصل حسابك عن تيليجرام</b>\n"
-                "لن تصلك تنبيهات هنا بعد الآن. يمكنك العودة في أي وقت من صفحة إدارة التنبيهات.",
+                "<b>تم فصل هذه المحادثة</b>\n"
+                "توقفت التنبيهات هنا فقط. إعدادات البريد كما هي.\n"
+                f"للربط من جديد، افتح «{MANAGE_ALERTS}».",
                 user,
             )
         else:
-            _reply(chat_id, "حسابك غير مرتبط بتيليجرام.")
+            _reply(chat_id, "هذه المحادثة غير مرتبطة بأي حساب. لمعرفة طريقة الربط، أرسل /help")
         return {"status": "ok"}
     
     if text == "/start" or text == "/help":

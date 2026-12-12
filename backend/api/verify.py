@@ -16,7 +16,10 @@ from backend.config import settings
 from backend.models import UnsubscribeRequest, PreferencesRequest, FollowedClientRequest, TokenRequest
 from backend.services.email import send_unsubscribe_email
 from backend.services.messages import (
+    EMAIL_UNSUBSCRIBE,
+    FOLLOWED_CLIENT_NOTE,
     GENERIC_ERROR,
+    MANAGE_ALERTS,
     count_projects,
     email_unsubscribe_url,
     manage_url,
@@ -70,8 +73,8 @@ def _sent_this_week(db: Session, user: User) -> int:
 
 def sent_this_week_text(count: int) -> str:
     if count <= 0:
-        return "لم نرسل لك مشاريع هذا الأسبوع بعد."
-    return f"أُرسل لك {count_projects(count)} هذا الأسبوع."
+        return "لم نرسل لك أي مشروع خلال آخر 7 أيام."
+    return f"أُرسل إليك {count_projects(count)} خلال آخر 7 أيام."
 
 
 def _preferences_payload(db: Session, user: User) -> Dict[str, Any]:
@@ -109,7 +112,7 @@ def _preferences_payload(db: Session, user: User) -> Dict[str, Any]:
 
 # The same words whether or not the address is registered, so the form cannot be used
 # to find out who has an account.
-UNSUBSCRIBE_REQUEST_REPLY = "إذا كان البريد مسجلاً لدينا، أرسلنا إليه رابط إدارة الاشتراك."
+UNSUBSCRIBE_REQUEST_REPLY = "تلقّينا طلبك. إذا كان البريد مسجّلًا، سنرسل إليه رابط إدارة التنبيهات."
 
 
 @router.post("/unsubscribe-request")
@@ -186,7 +189,7 @@ async def unsubscribe_page(token: str, request: Request, db: Session = Depends(g
     """The preferences page (the "manage alerts" link). The token never expires."""
     context: Dict[str, Any] = {
         "request": request,
-        "title": "إدارة التنبيهات",
+        "title": MANAGE_ALERTS,
         "token": token,
         "max_categories": settings.max_categories_per_user,
     }
@@ -249,7 +252,7 @@ async def resubscribe(token: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=GENERIC_ERROR)
 
     logger.info(f"User turned alerts back on: {user.email}")
-    return JSONResponse(content={"message": "عادت التنبيهات للعمل.", **_preferences_payload(db, user)})
+    return JSONResponse(content={"message": "ألغينا الإيقاف المؤقت.", **_preferences_payload(db, user)})
 
 
 @router.post("/preferences/telegram/unlink")
@@ -266,7 +269,7 @@ async def unlink_telegram(data: TokenRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=GENERIC_ERROR)
 
     logger.info(f"Telegram unlinked from the preferences page: {user.email}")
-    return JSONResponse(content={"message": "فصلنا تيليجرام عن حسابك.", **_preferences_payload(db, user)})
+    return JSONResponse(content={"message": "فصلنا تيليجرام. إعدادات البريد كما هي.", **_preferences_payload(db, user)})
 
 
 @router.post("/preferences/clients")
@@ -290,7 +293,7 @@ async def add_previously_completed_client(
         )
         return JSONResponse(
             content={
-                "message": "أضفنا العميل. ستصلك مشاريعه الجديدة من أي تصنيف.",
+                "message": f"حفظنا بيانات العميل. {FOLLOWED_CLIENT_NOTE}",
                 "status": "saved",
                 "client": {
                     "id": followed_client.id,
@@ -353,7 +356,7 @@ def _email_unsubscribe_page(request: Request, state: str, token: str = "", messa
         "email_unsubscribe.html",
         {
             "request": request,
-            "title": "إلغاء الاشتراك من البريد",
+            "title": EMAIL_UNSUBSCRIBE,
             "state": state,
             "message": message,
             "action_url": email_unsubscribe_url(token) if token else "",
@@ -395,9 +398,9 @@ async def unsubscribe_email_only(token: str, request: Request, db: Session = Dep
 
     logger.info(f"User stopped email alerts: {user.email} (unsubscribed={user.unsubscribed})")
     message = (
-        "لن تصلك منا رسائل بعد الآن."
+        "كل التنبيهات متوقفة الآن. يمكنك استئنافها من صفحة الإدارة."
         if user.unsubscribed
-        else "أوقفنا رسائل البريد. تنبيهات تيليجرام مستمرة."
+        else "تستمر تنبيهات تيليجرام كالمعتاد."
     )
     if "text/html" in request.headers.get("accept", ""):
         return _email_unsubscribe_page(request, "done", token, message)

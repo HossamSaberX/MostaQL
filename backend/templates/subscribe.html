@@ -4,70 +4,102 @@
 {% block page_class %}page--home{% endblock %}
 
 {% block content %}
-<section class="hero" aria-labelledby="heroTitle">
-    <div class="hero-text">
-        <h1 id="heroTitle">لا تفوّت مشروعًا جديدًا على مستقل</h1>
-        <p class="lead">تنبيه فوري على تيليجرام والبريد الإلكتروني بكل مشروع يُنشر في التصنيفات التي تختارها، مفلترًا حسب ما يهمك.</p>
-        <ol class="steps">
-            <li>اختر التصنيفات</li>
-            <li>أكّد بريدك</li>
-            <li>اربط تيليجرام</li>
-        </ol>
+<form id="subscribeForm" method="post" novalidate aria-labelledby="formTitle">
+    <fieldset id="subscribe" class="signup-fields" disabled>
+        <div class="signup-choices">
+            <h1 id="formTitle">ما المشاريع التي تهمك<span>؟</span></h1>
+            <p class="lead">تصلك مشاريع مستقل الجديدة في مجالك عبر البريد الإلكتروني أو تيليجرام.</p>
+            <p id="startup" class="hint">إذا لم تظهر التصنيفات، فعّل جافاسكريبت ثم <a href="/">أعد تحميل الصفحة</a>.</p>
+            {{ categories_field(max_categories | default(10)) }}
+            <a class="continue-link" id="continue" href="#delivery" hidden>
+                تابع لإعداد التنبيهات
+                <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path d="M12 3v18m-7-7 7 7 7-7"/>
+                </svg>
+            </a>
+        </div>
+
+        <aside class="example" aria-label="معاينة التنبيه">
+            <figure class="letter" id="example">
+                <figcaption>
+                    <span>مثال لتنبيه</span>
+                    <svg class="postmark" viewBox="0 0 160 88" aria-hidden="true" fill="none" stroke="currentColor">
+                        <g transform="rotate(-12 44 44)">
+                            <circle cx="44" cy="44" r="40" stroke-width="2"/>
+                            <circle cx="44" cy="44" r="35"/>
+                            <circle cx="44" cy="44" r="29" stroke-width="6" stroke-dasharray="1 3"/>
+                            <path stroke-width="2.5" d="M26 39v18h36V39L44 51zm6 3V29h24v13M27 57l12-10m22 10L49 47"/>
+                            <path stroke-width="3" d="m39 34 3 3-3 3-3-3zm10 0 3 3-3 3-3-3z"/>
+                        </g>
+                        {% for y in (28, 37, 46, 55) %}
+                        <path stroke-width="1.7" d="M68 {{ y }}c31-21 53 17 89-6"/>
+                        {% endfor %}
+                    </svg>
+                </figcaption>
+                <div aria-live="polite" aria-atomic="true">
+                    <p class="example-title" id="exampleTitle">تصميم شعار وهوية بصرية لمتجر قهوة</p>
+                    <p class="example-reason" id="exampleReason"
+                       data-template="{{ job_reason({'category': '{name}'}) }}"
+                       data-client="{{ job_reason({'followed_client': 'متجر البن'}) }}">من تصنيف تصميم، فيديو وصوتيات</p>
+                    <p id="clientNote" hidden>{{ followed_client_note }}</p>
+                </div>
+                <dl class="facts">
+                    {% for label, value in job_facts({'budget': '$100 – $250', 'project_age_minutes': 3}) %}
+                    <div>
+                        <dt>{{ label }}</dt>
+                        <dd><bdi{% if value.startswith('$') %} dir="ltr"{% endif %}>{{ value }}</bdi></dd>
+                    </div>
+                    {% endfor %}
+                </dl>
+                <p class="example-delivery">{{ icon("clock") }}<span id="exampleDelivery" aria-live="polite"></span></p>
+                <p class="hint" id="filterNote" hidden>المثال للتوضيح فقط، ولا يراعي الشروط الإضافية.</p>
+            </figure>
+            <svg class="envelope" viewBox="0 0 460 150" aria-hidden="true" preserveAspectRatio="none">
+                <path fill="#326b5d" d="M0 0l230 115L0 150z"/>
+                <path fill="#1b493f" d="M460 0 230 115l230 35z"/>
+                <path fill="#133b34" d="M0 150 217 92q13-4 26 0l217 58z"/>
+                <path fill="none" stroke="#faf7ef" stroke-opacity=".45" d="m0 150 217-58q13-4 26 0l217 58M0 0l196 98m264-98L264 98"/>
+            </svg>
+            <button type="button" class="example-switch" id="switchExample" aria-controls="example">
+                <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path d="M4 8h16l-4-4M20 16H4l4 4"/>
+                </svg>
+                <span>شاهد مثالًا لمشروع من عميل سابق</span>
+            </button>
+            <p class="hint" id="followHint" hidden>بعد الاشتراك، أضف رابط العميل من صفحة إدارة تنبيهاتك.</p>
+        </aside>
+
+        <div class="signup-rest" id="delivery" tabindex="-1">
+            {{ smart_filters_field() }}
+            {{ channels_field() }}
+            {{ email_delivery_field() }}
+            <div class="field">
+                <label for="email">بريدك الإلكتروني</label>
+                <input type="email" id="email" name="email" required dir="ltr" placeholder="name@example.com"
+                       autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"
+                       enterkeyhint="done" aria-describedby="emailHint" data-error="emailError">
+                <p class="hint" id="emailHint">نرسل إليه رابط التأكيد وإدارة التنبيهات، حتى لو اخترت تيليجرام فقط.</p>
+                <p class="field-error" id="emailError" hidden></p>
+            </div>
+            {{ form_status() }}
+            <button type="submit" class="button button--primary button--wide">اشترك مجانًا</button>
+            <p class="hint">مشترك بالفعل؟ <a href="/unsubscribe-request.html">اطلب رابط إدارة تنبيهاتك</a> لتغيير اختياراتك.</p>
+        </div>
+    </fieldset>
+</form>
+
+<section class="status-panel done" id="done" hidden aria-labelledby="doneTitle">
+    <span class="status-icon status-icon--success">{{ icon("mail") }}</span>
+    <h1 tabindex="-1" id="doneTitle">تحقّق من بريدك</h1>
+    <p>ابحث عن رسالة {{ site_name }} في <bdi dir="ltr" id="doneEmail"></bdi> وافتح الرابط فيها.</p>
+    <p id="repeatHint">الرابط لتأكيد بريدك أو لإدارة تنبيهاتك إذا سبق أن أكّدته. تبقى اختيارات المشتركين الحاليين كما هي.</p>
+    <p class="hint">إن لم تجد الرسالة، راجع مجلد الرسائل غير المرغوب فيها.</p>
+    <div class="early-link" id="earlyLink" hidden>
+        <p>أكّد بريدك أولًا، ثم اربط تيليجرام من صفحة التأكيد واضغط «ابدأ» في المحادثة.</p>
+        <p class="hint">يمكنك الربط الآن، لكن تأكيد البريد يفصل تيليجرام وستحتاج إلى ربطه من جديد.</p>
+        {{ telegram_button(id="doneTelegram", label="اربط تيليجرام الآن", variant="quiet") }}
     </div>
-
-    <figure class="sample">
-        <figcaption><span class="tag">مثال</span> هكذا يصلك التنبيه</figcaption>
-        <p class="sample-title">تصميم شعار وهوية بصرية لمتجر قهوة</p>
-        <dl class="facts">
-            <div><dt>الميزانية</dt><dd dir="ltr">$100 - $250</dd></div>
-            <div><dt>معدل التوظيف</dt><dd dir="ltr">86.50%</dd></div>
-            <div><dt>عمر المشروع</dt><dd>3 دقائق</dd></div>
-        </dl>
-        <p class="sample-reason">تصنيف تتابعه: تصميم، فيديو وصوتيات</p>
-        <span class="sample-action">راجع المشروع وتقدّم الآن</span>
-    </figure>
-</section>
-
-<section class="panel" id="subscribe" aria-labelledby="formTitle">
-    <form id="subscribeForm" novalidate aria-labelledby="formTitle">
-        <h2 id="formTitle">ابدأ الآن، مجانًا</h2>
-
-        <div class="field">
-            <label for="email">بريدك الإلكتروني</label>
-            <input type="email" id="email" name="email" required dir="ltr" placeholder="name@example.com"
-                   autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"
-                   enterkeyhint="next" data-error="emailError">
-            <p class="field-error" id="emailError" hidden></p>
-        </div>
-
-        {{ channels_field() }}
-        {{ email_delivery_field() }}
-        {{ categories_field(max_categories | default(10)) }}
-        {{ smart_filters_field() }}
-
-        {{ form_status() }}
-        <button type="submit" class="button button--primary button--wide">اشترك الآن</button>
-        <p class="hint">لديك اشتراك بالفعل؟ <a href="/unsubscribe-request.html">أدِر تنبيهاتك وعملاءك السابقين</a></p>
-    </form>
-
-    <div class="done" id="done" hidden>
-        <span class="status-icon status-icon--success">{{ icon("mail") }}</span>
-        <div data-done="created" hidden>
-            <h2 tabindex="-1">تحقق من بريدك</h2>
-            <p>أرسلنا رسالة إلى <bdi data-email></bdi>. افتح الرابط الذي فيها لتكمل.</p>
-            <p class="hint">لم تجده؟ انظر في الرسائل غير المرغوب فيها.</p>
-        </div>
-        <div data-done="telegram" hidden>
-            <h2 tabindex="-1">خطوة أخيرة: اربط تيليجرام</h2>
-            <p>اضغط الزر، ثم «ابدأ» في البوت. ستصلك التنبيهات هناك.</p>
-            <p class="hint">أرسلنا أيضًا إلى <bdi data-email></bdi> رابطًا لتأكيد بريدك.</p>
-        </div>
-        <p class="hint" id="doneTelegramHint" hidden>لا تريد الانتظار؟ اربط تيليجرام الآن.</p>
-        <div class="actions">
-            {{ telegram_button(id="doneTelegram", hidden=True) }}
-            <button type="button" class="button button--quiet" id="changeEmail">غيّر البريد</button>
-        </div>
-    </div>
+    <button type="button" class="button button--quiet" id="changeEmail">غيّر البريد</button>
 </section>
 {% endblock %}
 

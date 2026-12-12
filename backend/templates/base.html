@@ -1,51 +1,65 @@
-{% from "_macros.html" import icon %}
-{% set site_name = "تنبيهات مستقل" %}
 {% set page_title = title if title and title != site_name else "" %}
-{% set page_description = description or "تنبيهات فورية بمشاريع مستقل الجديدة على تيليجرام والبريد الإلكتروني، مفلترة حسب ما يهمك." %}
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="referrer" content="{% block referrer %}strict-origin-when-cross-origin{% endblock %}">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf7ef">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10231f">
+    <meta name="referrer" content="{% block referrer %}no-referrer{% endblock %}">
     {% block robots %}{% endblock %}
     <title>{% if page_title %}{{ page_title }} | {% endif %}{{ site_name }}</title>
-    <meta name="description" content="{{ page_description }}">
-
+    {% if request.url.path == "/" %}
+    {% set description = "اختر تصنيفات مشاريع مستقل وتابع عملاءك السابقين لتصلك التنبيهات على البريد الإلكتروني أو تيليجرام." %}
+    {% set share_image = home_url() ~ "assets/share.png?v=" ~ asset_version %}
+    <link rel="canonical" href="{{ home_url() }}">
+    <meta name="description" content="{{ description }}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ site_name }}">
-    <meta property="og:url" content="{{ request.url }}">
-    <meta property="og:title" content="{{ page_title or site_name }}">
-    <meta property="og:description" content="{{ page_description }}">
-    <meta property="og:image" content="{{ request.base_url }}assets/favico.png">
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="{{ page_title or site_name }}">
-    <meta name="twitter:description" content="{{ page_description }}">
-    <meta name="twitter:image" content="{{ request.base_url }}assets/favico.png">
+    <meta property="og:url" content="{{ home_url() }}">
+    <meta property="og:title" content="{{ site_name }}">
+    <meta property="og:description" content="{{ description }}">
+    <meta property="og:image" content="{{ share_image }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ site_name }} على البريد الإلكتروني وتيليجرام">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ site_name }}">
+    <meta name="twitter:description" content="{{ description }}">
+    <meta name="twitter:image" content="{{ share_image }}">
+    {% endif %}
 
-    <link rel="icon" type="image/png" href="/assets/favico.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+    <link rel="icon" type="image/png" href="/assets/favico.png?v={{ asset_version }}">
+    <link rel="icon" type="image/svg+xml" href="/assets/letter.svg?v={{ asset_version }}">
+    <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/noto-naskh-arabic-bold.woff2" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/readex-pro.woff2" crossorigin>
     <link rel="stylesheet" href="/assets/styles.css?v={{ asset_version }}">
-    {# Page scripts import the shared module as "app"; the version lives only here. #}
+    <link rel="stylesheet" href="/assets/forms.css?v={{ asset_version }}">
     <script type="importmap">{"imports": {"app": "/assets/app.js?v={{ asset_version }}"}}</script>
 </head>
 <body>
     <a class="skip-link" href="#main">انتقل إلى المحتوى</a>
     <header class="site-header">
         <a class="brand" href="/">
-            <span class="brand-mark" aria-hidden="true">{{ icon("bell") }}</span>
+            <img src="/assets/letter.svg?v={{ asset_version }}" width="48" height="48" alt="">
             <span>{{ site_name }}</span>
         </a>
+        {% if not token %}
+        <a class="manage-link" href="{{ manage_link or '/unsubscribe-request.html' }}">
+            {{ manage_label }}
+            <svg class="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M21 12H3m7-7-7 7 7 7"/>
+            </svg>
+        </a>
+        {% endif %}
     </header>
     <main id="main" class="page {% block page_class %}{% endblock %}" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
     <footer class="site-footer">
-        <p>خدمة غير رسمية، لا ترتبط بموقع مستقل.</p>
-        <p>بواسطة <a href="https://github.com/HossamSaberX/MostaQL" target="_blank" rel="noopener noreferrer">حسام صابر</a></p>
+        <p>خدمة مستقلة غير رسمية، لا ترتبط بموقع مستقل.</p>
+        <p>طوّرها <a href="https://github.com/HossamSaberX/MostaQL" target="_blank" rel="noopener noreferrer">حسام صابر</a></p>
     </footer>
     {% block scripts %}{% endblock %}
 </body>

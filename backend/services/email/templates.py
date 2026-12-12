@@ -10,11 +10,15 @@ from backend.config import settings
 from backend.services.messages import (
     ANNOUNCEMENT_TITLE,
     EMAIL_UNSUBSCRIBE,
+    FOLLOWED_CLIENT_NOTE,
     MANAGE_ALERTS,
     SERVICE_NAME,
     VIEW_PROJECT,
     count_projects,
     email_unsubscribe_url,
+    fact_direction,
+    fact_text,
+    home_url,
     job_facts,
     job_reason,
     manage_url,
@@ -28,13 +32,15 @@ from backend.services.messages import (
 MAX_PROJECTS_IN_EMAIL = 20
 SUBJECT_TITLE_LENGTH = 70
 
-_BLUE = "#0A6FA0"  # white text on it has a contrast ratio of about 5.5:1
-_TEXT = "#1f2933"
-_MUTED = "#52606d"
-_LINE = "#d9e2ec"
-_PAGE = "#f4f6f8"
-_FONT = "Tahoma, Arial, 'Noto Sans Arabic', sans-serif"
-_TABLE = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" lang="ar"'
+_INK = "#133B34"
+_ACCENT = "#B63A22"
+_MUTED = "#49645B"
+_LINE = "#C8D1C5"
+_PAGE = "#FAF7EF"
+_FONT = "'Readex Pro', 'Noto Sans Arabic', Tahoma, Arial, sans-serif"
+_DISPLAY = "'Noto Naskh Arabic', 'Geeza Pro', 'Traditional Arabic', 'Times New Roman', serif"
+_TABLE = 'width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" lang="ar"'
+_LINK = f"color:{_INK};text-decoration:underline;text-underline-offset:4px;"
 
 
 def _href(url: str) -> str:
@@ -54,49 +60,88 @@ class _Parts:
         return self
 
     def paragraph(self, text: str, *, small: bool = False) -> "_Parts":
-        size, color = ("13px", _MUTED) if small else ("16px", _TEXT)
+        size, color, theme = ("14px", _MUTED, "muted") if small else ("17px", _INK, "ink")
         return self.add(
-            f'<p style="margin:0 0 16px;font-size:{size};line-height:1.8;color:{color};">'
+            f'<p class="{theme}" style="margin:0 0 12px;font-size:{size};line-height:1.8;color:{color};">'
             f"{escape(text)}</p>",
             text,
         )
 
     def button(self, label: str, url: str) -> "_Parts":
         return self.add(
-            f'<p style="margin:8px 0 20px;"><a href="{_href(url)}" style="display:inline-block;'
-            f"padding:12px 24px;background-color:{_BLUE};color:#ffffff;text-decoration:none;"
-            f'border-radius:6px;font-size:16px;font-weight:bold;">{escape(label)}</a></p>',
-            f"{label}: {url}",
+            f'<p style="margin:16px 0;"><a class="action" href="{_href(url)}" style="display:inline-block;'
+            f"padding:11px 24px;background-color:{_INK};color:{_PAGE};text-decoration:none;"
+            f'border-radius:6px;font-size:16px;line-height:1.6;font-weight:bold;">{escape(label)}</a></p>',
+            f"{label}\n{url}",
         )
 
     def link(self, label: str, url: str) -> "_Parts":
         return self.add(
-            f'<p style="margin:0 0 16px;font-size:14px;line-height:1.8;">'
-            f'<a href="{_href(url)}" style="color:{_BLUE};">{escape(label)}</a></p>',
-            f"{label}: {url}",
+            f'<p style="margin:0 0 16px;font-size:16px;line-height:1.8;">'
+            f'<a class="ink" href="{_href(url)}" style="{_LINK}">{escape(label)}</a></p>',
+            f"{label}\n{url}",
         )
 
 
-def _layout(title: str, preheader: str, body_html: str, footer_html: str) -> str:
-    """The one HTML shell every email uses."""
-    cell = f"font-family:{_FONT};text-align:right;"
+def _layout(title: str, preheader: str, body_html: str, footer_html: str, *, bulletin: bool) -> str:
+    """Use inline fallbacks for mail readers that strip styles or block remote images."""
+    mark = _href(f"{home_url()}assets/mail-mark.png")
+    cell = f"font-family:{_FONT};text-align:right;word-wrap:break-word;overflow-wrap:anywhere;"
+    # In a bulletin the count shares the masthead so the first project leads.
+    count = heading = ""
+    if bulletin:
+        count = (
+            f'<td align="left" style="padding-right:8px;font-family:{_FONT};">'
+            f'<h1 class="muted count" style="margin:0;color:{_MUTED};font-size:15px;line-height:1.6;">'
+            f"{escape(title)}</h1></td>"
+        )
+    else:
+        heading = (
+            f'<h1 class="ink" style="margin:0 0 12px;font-family:{_DISPLAY};color:{_INK};'
+            f'font-size:29px;line-height:1.5;">{escape(title)}</h1>'
+        )
     return f"""<!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <title>{escape(title)}</title>
+<style>
+:root {{ color-scheme:light dark; }}
+a:focus-visible {{ outline:3px solid {_ACCENT}; outline-offset:4px; }}
+@media (max-width:360px) {{
+  .outer {{ padding:16px 14px !important; }}
+  .brand {{ font-size:21px !important; }}
+  .mark {{ max-width:34px !important; }}
+  .count {{ font-size:14px !important; }}
+}}
+@media (prefers-color-scheme:dark) {{
+  .paper {{ background-color:#10231F !important; }}
+  .ink {{ color:#FAF7EF !important; }}
+  .muted {{ color:#BECEC5 !important; }}
+  .reason {{ color:#FF9A80 !important; }}
+  .rule {{ border-color:#516D62 !important; }}
+  .action {{ color:#10231F !important; background-color:#FAF7EF !important; }}
+  a:focus-visible {{ outline-color:#FF9A80; }}
+}}
+</style>
 </head>
-<body style="margin:0;padding:0;background-color:{_PAGE};">
+<body class="paper" style="margin:0;padding:0;background-color:{_PAGE};">
 <span style="display:none;visibility:hidden;opacity:0;color:transparent;height:0;width:0;max-height:0;max-width:0;overflow:hidden;mso-hide:all;">{escape(preheader)}</span>
-<table {_TABLE} style="background-color:{_PAGE};">
-<tr><td align="center" style="padding:24px 12px;">
-<table {_TABLE} style="max-width:600px;background-color:#ffffff;border-radius:8px;">
-<tr><td style="padding:24px 28px 0;{cell}font-size:14px;font-weight:bold;color:{_BLUE};">{escape(SERVICE_NAME)}</td></tr>
-<tr><td style="padding:8px 28px 4px;{cell}"><h1 style="margin:0;font-size:22px;line-height:1.5;color:{_TEXT};">{escape(title)}</h1></td></tr>
-<tr><td style="padding:12px 28px 8px;{cell}">{body_html}</td></tr>
-<tr><td style="padding:16px 28px 24px;{cell}border-top:1px solid {_LINE};">{footer_html}</td></tr>
+<table role="presentation" {_TABLE} class="paper" style="background-color:{_PAGE};">
+<tr><td class="outer" align="center" style="padding:24px 20px;">
+<table role="presentation" {_TABLE} style="max-width:600px;table-layout:fixed;">
+<tr><td class="rule" style="padding-bottom:16px;border-bottom:2px solid {_INK};">
+<table role="presentation" {_TABLE}><tr>
+<td class="ink brand" style="text-align:right;font:bold 24px/1.4 {_DISPLAY};color:{_INK};">
+<img class="mark" src="{mark}" alt="" style="max-width:44px;height:auto;vertical-align:middle;border:0;">
+<span style="display:inline-block;vertical-align:middle;">{escape(SERVICE_NAME)}</span></td>
+{count}
+</tr></table>
+</td></tr>
+<tr><td style="padding:22px 0 8px;{cell}">{heading}{body_html}</td></tr>
+<tr><td class="rule" style="padding:18px 0 8px;{cell}border-top:1px solid {_LINE};">{footer_html}</td></tr>
 </table>
 </td></tr>
 </table>
@@ -104,103 +149,120 @@ def _layout(title: str, preheader: str, body_html: str, footer_html: str) -> str
 </html>"""
 
 
-def _finish(subject: str, title: str, preheader: str, body: _Parts, footer: _Parts) -> Tuple[str, str, str]:
-    html = _layout(title, preheader, "\n".join(body.html), "\n".join(footer.html))
-    text = "\n\n".join([f"{SERVICE_NAME}\n{title}", *body.text, "--", *footer.text])
+def _finish(
+    subject: str, title: str, preheader: str, body: _Parts, footer: _Parts, *, bulletin: bool = False
+) -> Tuple[str, str, str]:
+    footer.paragraph("خدمة مستقلة غير رسمية، لا ترتبط بموقع مستقل.", small=True)
+    html = _layout(title, preheader, "\n".join(body.html), "\n".join(footer.html), bulletin=bulletin)
+    text = "\n\n".join([f"{SERVICE_NAME}\n{title}", *body.text, *footer.text])
     return subject, html, text
 
 
 def _ignore_footer() -> _Parts:
-    return _Parts().paragraph("إذا لم تطلب هذه الرسالة، يمكنك تجاهلها.", small=True)
+    return _Parts().paragraph("إذا لم تطلب هذه الرسالة، تجاهلها ولا تشارك الرابط مع أحد.", small=True)
 
 
 def _subscriber_footer(token: Optional[str]) -> _Parts:
-    """Why you got this, how to manage alerts, how to stop email. Used by every non-transactional email."""
+    """Why you got this, how to manage alerts, how to stop email."""
     footer = _Parts().paragraph(f"وصلتك هذه الرسالة لأنك اشتركت في {SERVICE_NAME}.", small=True)
-    if token:
-        links = [(MANAGE_ALERTS, manage_url(token)), (EMAIL_UNSUBSCRIBE, email_unsubscribe_url(token))]
-    else:
-        links = [(EMAIL_UNSUBSCRIBE, unsubscribe_request_url())]
-    html = " &nbsp;·&nbsp; ".join(
-        f'<a href="{_href(url)}" style="color:{_BLUE};">{escape(label)}</a>' for label, url in links
+    if not token:
+        return footer.link("طلب رابط لإدارة التنبيهات أو إيقافها", unsubscribe_request_url())
+    links = [(MANAGE_ALERTS, manage_url(token)), (EMAIL_UNSUBSCRIBE, email_unsubscribe_url(token))]
+    html = "".join(
+        f'<a class="ink" href="{_href(url)}" style="{_LINK}display:inline-block;'
+        f'margin-left:20px;padding:8px 0;">{escape(label)}</a>' for label, url in links
     )
     return footer.add(
-        f'<p style="margin:0;font-size:13px;line-height:1.8;">{html}</p>',
-        "\n".join(f"{label}: {url}" for label, url in links),
+        f'<p style="margin:0 0 12px;font-size:15px;line-height:1.8;">{html}</p>',
+        "\n\n".join(f"{label}\n{url}" for label, url in links),
     )
 
 
 def render_verification_email(verify_url: str, expiry_hours: Optional[int] = None) -> Tuple[str, str, str]:
     hours = settings.verification_token_expiry_hours if expiry_hours is None else expiry_hours
-    title = f"مرحباً بك في {SERVICE_NAME}"
+    expiry = f"{valid_for_hours(hours)} من وقت إنشائه."
     body = (
         _Parts()
-        .paragraph("شكراً لاشتراكك. للمتابعة، أكّد بريدك الإلكتروني بالضغط على الزر أدناه.")
+        .paragraph("أهلًا بك. أكّد أن هذا بريدك لحماية إعداداتك، حتى لو اخترت تيليجرام وحده.")
+        .paragraph("إذا ربطت تيليجرام من قبل، سنفصله عند التأكيد. يمكنك ربطه من جديد من صفحة التأكيد.")
         .button("تأكيد البريد الإلكتروني", verify_url)
-        .paragraph(valid_for_hours(hours))
+        .paragraph(expiry, small=True)
+        .paragraph("إذا كررت طلب الاشتراك، تبقى اختياراتك السابقة كما هي.", small=True)
     )
     return _finish(
-        f"تأكيد البريد الإلكتروني - {SERVICE_NAME}",
-        title,
-        "أكّد بريدك لتبدأ باستلام التنبيهات.",
+        f"تأكيد بريدك في {SERVICE_NAME}",
+        "أكّد بريدك الإلكتروني",
+        expiry,
         body,
         _ignore_footer(),
     )
 
 
 def render_unsubscribe_email(token: str) -> Tuple[str, str, str]:
-    """The manage link. Sent when someone asks for it, and when a subscribed address signs up again."""
-    title = "إدارة اشتراكك"
+    """Sent for an access request or repeated signup, including a paused account."""
     body = (
         _Parts()
-        .paragraph(
-            f"وصلنا طلب لهذا البريد، وهو مشترك من قبل في {SERVICE_NAME}. "
-            "من الزر أدناه تعدّل تنبيهاتك أو توقفها أو تعيد تشغيلها."
-        )
-        .button("إدارة الاشتراك أو إلغاؤه", manage_url(token))
+        .paragraph("لديك اشتراك بهذا البريد. إذا طلبت الاشتراك مرة أخرى، لم تتغيّر اختياراتك السابقة.")
+        .paragraph("من صفحة الإدارة يمكنك تعديل التصنيفات ومواعيد البريد أو إيقاف التنبيهات واستئنافها.")
+        .button(MANAGE_ALERTS, manage_url(token))
     )
     return _finish(
-        f"إدارة اشتراكك - {SERVICE_NAME}",
-        title,
-        "رابط تعديل تنبيهاتك أو إلغاء الاشتراك.",
+        f"رابط إدارة {SERVICE_NAME}",
+        "رابطك الخاص لإدارة التنبيهات",
+        "افتح إعداداتك لتعديلها أو إيقاف التنبيهات أو استئنافها.",
         body,
         _ignore_footer(),
     )
 
 
 def render_announcement_email(message: str, *, token: Optional[str] = None) -> Tuple[str, str, str]:
-    title = ANNOUNCEMENT_TITLE
     safe_message = escape(message).replace("\n", "<br>")
-    body = _Parts().add(f'<div style="font-size:16px;line-height:2;color:{_TEXT};">{safe_message}</div>', message)
-    return _finish(f"تحديث جديد - {SERVICE_NAME}", title, message[:100], body, _subscriber_footer(token))
+    body = _Parts().add(
+        f'<div class="ink" style="margin-bottom:18px;font-size:17px;line-height:1.9;color:{_INK};">'
+        f"{safe_message}</div>", message,
+    )
+    return _finish(ANNOUNCEMENT_TITLE, "إعلان للمشتركين", message[:100], body, _subscriber_footer(token))
 
 
 def _project_card(job: Dict[str, Any]) -> Tuple[str, str]:
     title = str(job["title"])
+    url = str(job["url"])
     facts = job_facts(job)
     reason = job_reason(job)
+    section = _Parts().add(
+        f'<h2 style="margin:0 0 4px;font: bold 26px/1.5 {_DISPLAY};">'
+        f'<a class="ink" href="{_href(url)}" style="color:{_INK};text-decoration:none;">'
+        f'<span dir="auto">{escape(title)}</span></a></h2>',
+        title,
+    )
+    if reason:
+        section.add(
+            f'<p class="reason" style="margin:0 0 6px;font-size:16px;line-height:1.7;'
+            f'color:{_ACCENT};font-weight:bold;">{escape(reason)}</p>',
+            reason,
+        )
+    if job.get("followed_client"):
+        section.paragraph(FOLLOWED_CLIENT_NOTE, small=True)
 
-    rows = "".join(
-        f'<tr><td style="padding:2px 0 2px 12px;font-size:14px;color:{_MUTED};white-space:nowrap;">{escape(label)}</td>'
-        f'<td style="padding:2px 0;font-size:14px;color:{_TEXT};">{escape(value)}</td></tr>'
-        for label, value in facts
-    )
-    html = (
-        f'<table {_TABLE} style="margin:0 0 16px;border:1px solid {_LINE};border-radius:8px;">'
-        f'<tr><td style="padding:16px;font-family:{_FONT};text-align:right;">'
-        f'<a href="{_href(job["url"])}" style="font-size:18px;font-weight:bold;line-height:1.6;'
-        f'color:{_BLUE};text-decoration:none;">{escape(title)}</a>'
-        f'<table {_TABLE} style="margin:8px 0;">{rows}</table>'
-        + (f'<p style="margin:0 0 12px;font-size:13px;color:{_MUTED};">{escape(reason)}</p>' if reason else "")
-        + f'<a href="{_href(job["url"])}" style="display:inline-block;padding:10px 20px;'
-        f"background-color:{_BLUE};color:#ffffff;text-decoration:none;border-radius:6px;"
-        f'font-size:15px;font-weight:bold;">{escape(VIEW_PROJECT)}</a>'
-        "</td></tr></table>"
-    )
-    text = "\n".join(
-        [title, *(f"{label}: {value}" for label, value in facts), *([reason] if reason else []), str(job["url"])]
-    )
-    return html, text
+    if facts:
+        rows = []
+        for label, value in facts:
+            # The table remains RTL. Only the amount or percentage switches direction.
+            direction = fact_direction(value)
+            rows.append(
+                f'<tr><th scope="row" class="muted rule" width="44%" style="text-align:right;'
+                f'padding:5px 0 5px 8px;font-weight:normal;color:{_MUTED};border-top:1px solid {_LINE};">'
+                f'{escape(label)}</th><td class="ink rule" style="text-align:left;padding:5px 0;'
+                f'font-weight:bold;color:{_INK};border-top:1px solid {_LINE};">'
+                f'<span dir="{direction}" style="unicode-bidi:isolate;">{escape(value)}</span></td></tr>'
+            )
+        section.add(
+            f'<table {_TABLE} style="margin-top:14px;table-layout:fixed;font-family:{_FONT};font-size:15px;'
+            f'line-height:1.7;font-variant-numeric:tabular-nums;">{"".join(rows)}</table>',
+            "\n".join(fact_text(label, value) for label, value in facts),
+        )
+    section.button(VIEW_PROJECT, url)
+    return "".join(section.html), "\n".join(section.text)
 
 
 def _shorten(title: str, limit: int = SUBJECT_TITLE_LENGTH) -> str:
@@ -209,12 +271,7 @@ def _shorten(title: str, limit: int = SUBJECT_TITLE_LENGTH) -> str:
 
 
 def render_alert_email(jobs: List[Dict[str, Any]], *, token: Optional[str]) -> Tuple[str, str, str]:
-    """
-    One alert email for one person.
-
-    Projects from past clients come first and at most 20 cards are drawn; the rest become one
-    "and N more" link to Mostaql's project list. The subject counts every project.
-    """
+    """Show up to 20 projects, followed clients first. Count all matches in the subject."""
     if not jobs:
         raise ValueError("render_alert_email needs at least one project")
 
@@ -222,19 +279,21 @@ def render_alert_email(jobs: List[Dict[str, Any]], *, token: Optional[str]) -> T
     shown = ordered[:MAX_PROJECTS_IN_EMAIL]
     total = len(ordered)
     hidden = total - len(shown)
-
     first = shown[0]
-    subject = (
-        f"عميل سابق نشر مشروعًا: {_shorten(str(first['title']))}"
-        if first.get("followed_client")
-        else f"{count_projects(total)}: {_shorten(str(first['title']))}"
-    )
+    count = count_projects(total)
+    lead = count
+    if first.get("followed_client"):
+        lead = "مشروع جديد من عميل تتابعه" if total == 1 else f"{count} · عميل تتابعه نشر مشروعًا"
+    subject = f"{lead}: {_shorten(str(first['title']))}"
 
     body = _Parts()
-    for job in shown:
+    for index, job in enumerate(shown):
+        if index:
+            body.html.append(f'<hr class="rule" style="border:0;border-top:2px solid {_INK};margin:24px 0;">')
         body.add(*_project_card(job))
     if hidden > 0:
-        body.link(more_projects(hidden), projects_url())
+        body.link(f"{more_projects(hidden)} · تصفّح مشاريع مستقل", projects_url())
 
-    preheader = " · ".join(f"{label}: {value}" for label, value in job_facts(first)[:2]) or str(first["title"])
-    return _finish(subject, count_projects(total), preheader, body, _subscriber_footer(token))
+    preview = [job_reason(first), *(fact_text(label, value) for label, value in job_facts(first)[:2])]
+    preheader = " · ".join(part for part in preview if part) or str(first["title"])
+    return _finish(subject, count, preheader, body, _subscriber_footer(token), bulletin=True)

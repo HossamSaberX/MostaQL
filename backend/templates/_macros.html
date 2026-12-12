@@ -18,28 +18,31 @@
 <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>
 {%- elif name == "pause" %}
 <circle cx="12" cy="12" r="8.5"/><path d="M10 9v6"/><path d="M14 9v6"/>
+{%- elif name == "search" %}
+<circle cx="10.5" cy="10.5" r="6.75"/><path d="m16 16 5 5"/>
+{%- elif name == "expand" %}
+<path d="m6 9 6 6 6-6"/>
 {%- endif %}
 </svg>
 {%- endmacro %}
 
-{# A centred result: icon, title, message and one next action (the caller block). #}
 {% macro status_panel(tone, icon_name, title) -%}
-<section class="panel status-panel" aria-labelledby="statusTitle">
+<section class="status-panel" aria-labelledby="statusTitle">
     <span class="status-icon status-icon--{{ tone }}">{{ icon(icon_name) }}</span>
     <h1 id="statusTitle">{{ title }}</h1>
     {{ caller() }}
 </section>
 {%- endmacro %}
 
-{% macro telegram_button(href="", label="اربط تيليجرام", id="", hidden=False) -%}
-<a class="button button--primary" href="{{ href or '#' }}"{% if id %} id="{{ id }}"{% endif %}{% if hidden %} hidden{% endif %} target="_blank" rel="noopener noreferrer">
+{% macro telegram_button(href="", label="اربط تيليجرام", id="", hidden=False, variant="primary") -%}
+<a class="button button--{{ variant }}" href="{{ href or '#' }}"{% if id %} id="{{ id }}"{% endif %}{% if hidden %} hidden{% endif %} target="_blank" rel="noopener noreferrer">
     {{ icon("telegram") }}<span>{{ label }}</span>
 </a>
 {%- endmacro %}
 
 {% macro channels_field() -%}
 <fieldset class="field" id="channelsField" data-error="channelsError">
-    <legend>أين تصلك التنبيهات؟</legend>
+    <legend>أين تفضّل استلام التنبيهات؟</legend>
     <div class="options">
         <label class="option">
             <input type="checkbox" name="receive_email" checked>
@@ -57,37 +60,40 @@
 {% macro email_delivery_field() -%}
 <fieldset class="field" data-email-delivery>
     <legend>متى تصلك رسائل البريد؟</legend>
-    <div class="options options--stack">
+    <div class="options options--delivery">
         <label class="option">
             <input type="radio" name="email_delivery" value="instant" checked>
-            <span class="option-text">خلال دقائق</span>
+            <span class="option-text">عند توفر مشاريع</span>
         </label>
         <label class="option">
             <input type="radio" name="email_delivery" value="hourly">
-            <span class="option-text">كل ساعة</span>
+            <span class="option-text">ملخّص كل ساعة</span>
         </label>
         <label class="option">
             <input type="radio" name="email_delivery" value="daily">
-            <span class="option-text">ملخص يومي الساعة 9 صباحًا</span>
+            <span class="option-text">يوميًا في 9 صباحًا بتوقيت القاهرة</span>
         </label>
     </div>
+    <p class="hint" data-delivery-note>نفصل بين رسائل المشاريع بعشر دقائق على الأقل.</p>
 </fieldset>
 {%- endmacro %}
 
 {% macro categories_field(max_categories) -%}
 <fieldset class="field" id="categoriesField" data-categories data-max="{{ max_categories }}" data-error="categoryError">
     <legend class="legend-row">
-        <span>التصنيفات</span>
+        <span>اختر تصنيفًا أو أكثر</span>
         <output class="counter" id="categoryCount" aria-live="polite">0 من {{ max_categories }}</output>
     </legend>
-    <p class="hint">اختر حتى {{ max_categories }} تصنيفات تهمك.</p>
-    <label class="visually-hidden" for="categorySearch">ابحث في التصنيفات</label>
-    <input type="search" id="categorySearch" class="search" placeholder="ابحث في التصنيفات"
-           autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
-    <div class="chips" data-chips>
-        <p class="hint" role="status">جارٍ تحميل التصنيفات…</p>
-    </div>
-    <p class="hint" data-search-empty role="status" hidden>لا تصنيف بهذا الاسم.</p>
+    <label class="picker-search">
+        {{ icon("search") }}
+        <span class="visually-hidden">ابحث في التصنيفات</span>
+        <input type="search" id="categorySearch" class="search" placeholder="ابحث في التصنيفات"
+               autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    </label>
+    <p class="hint" data-catalog-status role="status">جارٍ تحميل التصنيفات…</p>
+    <button class="button button--quiet" data-retry type="button" hidden>أعد تحميل التصنيفات</button>
+    <div class="chips" data-chips></div>
+    <p class="hint" data-search-empty role="status" hidden>لا يوجد تصنيف بهذا الاسم. جرّب كلمة أخرى أو امسح البحث.</p>
     <p class="field-error" id="categoryError" hidden></p>
 </fieldset>
 {%- endmacro %}
@@ -95,10 +101,12 @@
 {% macro smart_filters_field() -%}
 <details class="filters">
     <summary>
-        <span class="filters-title">الفلاتر الذكية</span>
-        <span class="hint">اختياري: الميزانية، العميل، كلمات العنوان</span>
+        <span class="filters-title">شروط إضافية</span>
+        <span class="hint" data-filter-count>اختياري</span>
+        {{ icon("expand") }}
     </summary>
     <div class="filters-body">
+        <p class="hint">نختار المشاريع التي تستوفي كل الشروط التي تحددها. إذا غابت معلومة مطلوبة، نتجاوز المشروع.</p>
         <fieldset class="field">
             <legend>العميل</legend>
             <div class="options options--stack">
@@ -121,7 +129,7 @@
             <div class="field">
                 <label for="minHiringRate">أدنى معدل توظيف<span class="visually-hidden"> بالنسبة المئوية</span></label>
                 <span class="unit-input">
-                    <input type="number" id="minHiringRate" name="min_hiring_rate" min="0" max="100" step="1" inputmode="decimal" placeholder="بلا حد" dir="ltr" data-error="minHiringRateError">
+                    <input type="number" id="minHiringRate" name="min_hiring_rate" min="0" max="100" step="any" inputmode="decimal" placeholder="بلا حد" dir="ltr" data-error="minHiringRateError">
                     <span class="unit" aria-hidden="true">%</span>
                 </span>
                 <p class="field-error" id="minHiringRateError" hidden></p>
@@ -129,7 +137,7 @@
             <div class="field">
                 <label for="minBudgetUsd">أدنى ميزانية<span class="visually-hidden"> بالدولار</span></label>
                 <span class="unit-input">
-                    <input type="number" id="minBudgetUsd" name="min_budget_usd" min="0" step="25" inputmode="decimal" placeholder="بلا حد" dir="ltr" data-error="minBudgetUsdError">
+                    <input type="number" id="minBudgetUsd" name="min_budget_usd" min="0" step="any" inputmode="decimal" placeholder="بلا حد" dir="ltr" data-error="minBudgetUsdError" aria-describedby="budgetHint">
                     <span class="unit" aria-hidden="true">$</span>
                 </span>
                 <p class="field-error" id="minBudgetUsdError" hidden></p>
@@ -137,25 +145,30 @@
             <div class="field">
                 <label for="maxProjectAgeMinutes">أقصى عمر للمشروع<span class="visually-hidden"> بالدقائق</span></label>
                 <span class="unit-input">
-                    <input type="number" id="maxProjectAgeMinutes" name="max_project_age_minutes" min="1" step="5" inputmode="numeric" placeholder="بلا حد" dir="ltr" data-error="maxProjectAgeMinutesError">
+                    <input type="number" id="maxProjectAgeMinutes" name="max_project_age_minutes" min="1" step="1" inputmode="numeric" placeholder="بلا حد" dir="ltr" data-error="maxProjectAgeMinutesError" aria-describedby="ageHint">
                     <span class="unit" aria-hidden="true">دقيقة</span>
                 </span>
                 <p class="field-error" id="maxProjectAgeMinutesError" hidden></p>
             </div>
         </div>
+        <div>
+            <p class="hint" id="budgetHint">نقارن المبلغ بأعلى ميزانية يعرضها العميل. مثلًا، إذا اخترت <bdi dir="ltr">$200</bdi> نضمّن المشاريع بميزانية <bdi dir="ltr">$100 – $250</bdi>.</p>
+            <p class="hint" id="ageHint">نحسب عمر المشروع بالدقائق الكاملة عند العثور عليه، وقد يصلك الملخّص لاحقًا.</p>
+        </div>
 
         <div class="word-fields">
             <div class="field">
-                <label for="keywordsInclude">أرسل فقط ما يذكر عنوانه إحدى هذه الكلمات</label>
-                <textarea id="keywordsInclude" name="keywords_include" rows="3" aria-describedby="wordsHint"></textarea>
+                <label for="keywordsInclude">يحتوي العنوان على أيّ من هذه الكلمات</label>
+                <textarea id="keywordsInclude" name="keywords_include" rows="3" dir="auto" data-error="includeError" aria-describedby="wordsHint"></textarea>
+                <p class="field-error" id="includeError" hidden></p>
             </div>
             <div class="field">
-                <label for="keywordsExclude">تجاهل ما يذكر عنوانه أيًّا منها</label>
-                <textarea id="keywordsExclude" name="keywords_exclude" rows="3" aria-describedby="wordsHint"></textarea>
+                <label for="keywordsExclude">استبعد العناوين التي تحتوي على أيّ منها</label>
+                <textarea id="keywordsExclude" name="keywords_exclude" rows="3" dir="auto" data-error="excludeError" aria-describedby="wordsHint"></textarea>
+                <p class="field-error" id="excludeError" hidden></p>
             </div>
         </div>
-        <p class="hint" id="wordsHint">كلمة أو عبارة في كل سطر، أو افصل بينها بفاصلة. لا يهم شكل الهمزة أو التاء المربوطة.</p>
-        <p class="hint">تعمل الفلاتر معًا. المشروع الذي تنقصه معلومة لا يجتاز فلترها.</p>
+        <p class="hint" id="wordsHint">افصل بين العبارات بفاصلة أو بسطر جديد. لكل حقل 20 عبارة مختلفة، حتى 40 حرفًا للعبارة و2000 حرف في المجموع.</p>
     </div>
 </details>
 {%- endmacro %}

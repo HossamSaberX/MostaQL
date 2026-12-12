@@ -5,25 +5,15 @@
 
 {% block content %}
 {% set state = request.query_params.get("status") %}
-{% if state == "success" %}
-    {% call status_panel("success", "check", "تم إلغاء الاشتراك") %}
-        <p>لن تصلك تنبيهات جديدة. يمكنك الاشتراك مجددًا متى شئت.</p>
-        <a class="button button--primary" href="/#subscribe">اشترك من جديد</a>
-    {% endcall %}
-{% elif state == "already_unsubscribed" %}
-    {% call status_panel("success", "pause", "الاشتراك متوقف من قبل") %}
-        <p>لا يصل هذا البريد أي تنبيه حاليًا.</p>
-        <a class="button button--primary" href="/#subscribe">اشترك من جديد</a>
-    {% endcall %}
-{% elif state == "invalid" %}
-    {% call status_panel("error", "alert", "الرابط غير صالح") %}
-        <p>ربما نُسخ الرابط ناقصًا. اطلب رابطًا جديدًا يصل إلى بريدك.</p>
-        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابطًا جديدًا</a>
+{% if state in ("success", "already_unsubscribed") %}
+    {% call status_panel("info", "pause", "راجع حالة تنبيهاتك") %}
+        <p>هذا رابط قديم. يمكنك التأكد من توقف التنبيهات أو استئنافها من صفحة الإدارة.</p>
+        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابط الإدارة</a>
     {% endcall %}
 {% else %}
-    {% call status_panel("error", "alert", "تعذر تنفيذ الطلب") %}
-        <p>اطلب رابطًا لإدارة اشتراكك، وسيصل إلى بريدك.</p>
-        <a class="button button--primary" href="/unsubscribe-request.html">اطلب الرابط</a>
+    {% call status_panel("error", "alert", "الرابط غير صالح" if state == "invalid" else "تعذّر تنفيذ الطلب") %}
+        <p>اطلب رابط إدارة جديدًا ببريدك المسجّل لتعديل التنبيهات أو إيقافها.</p>
+        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابطًا جديدًا</a>
     {% endcall %}
 {% endif %}
 {% endblock %}
