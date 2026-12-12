@@ -1,107 +1,132 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, status_panel, telegram_button, channels_field, email_delivery_field, categories_field, smart_filters_field, form_status %}
 
-{% block referrer %}no-referrer{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block page_class %}page--preferences{% endblock %}
 
 {% block content %}
-{% if error == "invalid" %}
-    {% call status_panel("error", "alert", "الرابط غير صالح") %}
-        <p>ربما نُسخ الرابط ناقصًا. اطلب رابطًا جديدًا يصل إلى بريدك.</p>
-        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابطًا جديدًا</a>
-    {% endcall %}
-{% elif error %}
-    {% call status_panel("error", "alert", "تعذر فتح الصفحة") %}
-        <p>حدث خطأ عندنا. حدّث الصفحة بعد قليل.</p>
-        <a class="button button--primary" href="">حدّث الصفحة</a>
+{% if error %}
+    {% call status_panel("error", "alert", "الرابط غير صالح" if error == "invalid" else "تعذّر فتح إعداداتك") %}
+        {% if error == "invalid" %}
+            <p>استخدم رابط الإدارة من أحدث رسالة منّا أو اطلب رابطًا جديدًا ببريدك المسجّل.</p>
+            <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابطًا جديدًا</a>
+        {% else %}
+            <p>حاول فتح الرابط نفسه بعد قليل.</p>
+            <a class="button button--primary" href="">أعد تحميل الصفحة</a>
+        {% endif %}
     {% endcall %}
 {% else %}
-<div class="panel prefs" id="prefs" data-token="{{ token }}">
+<div class="prefs" id="prefs" data-token="{{ token }}">
     <header class="prefs-head">
-        <h1>إدارة التنبيهات</h1>
-        <p class="hint"><bdi id="prefsEmail"></bdi></p>
+        <div>
+            <h1>{{ manage_label }}</h1>
+            <bdi dir="ltr" id="prefsEmail"></bdi>
+        </div>
+        <nav id="prefsNav" aria-label="أقسام الإدارة" hidden>
+            <a href="#settingsForm">اختياراتي</a>
+            <a href="#clientsHeading">متابعة العملاء</a>
+        </nav>
     </header>
-
     <p class="hint" role="status" id="prefsLoading">جارٍ تحميل إعداداتك…</p>
+    <p class="hint" id="prefsInit">إذا لم تظهر إعداداتك، فعّل جافاسكربت ثم <a href="">أعد تحميل الصفحة</a>.</p>
     <p class="form-error" role="alert" id="prefsLoadError"></p>
+    <div class="actions" id="prefsRetry" hidden>
+        <button type="button" class="button button--quiet" id="retryLoad">حاول مجددًا</button>
+        <a href="/unsubscribe-request.html">اطلب رابط إدارة جديدًا</a>
+    </div>
 
     <div id="prefsBody" hidden>
-        <section class="status-line" aria-label="حالة التنبيهات">
-            <p class="badge" id="statusBadge">
-                <span class="badge-icon" data-icon-on>{{ icon("check") }}</span>
-                <span class="badge-icon" data-icon-off hidden>{{ icon("pause") }}</span>
+        <section class="account-state" aria-label="حالة التنبيهات المحفوظة">
+            <h2 id="statusBadge" tabindex="-1">
+                <span data-state="active">{{ icon("check") }}</span>
+                <span data-state="paused">{{ icon("pause") }}</span>
+                <span data-state="pending">{{ icon("alert") }}</span>
                 <span id="statusText"></span>
-            </p>
-            <p id="sentThisWeek"></p>
-            <button type="button" class="button button--primary" id="resumeButton" hidden>أعد تفعيل التنبيهات</button>
-            <p class="form-error" role="alert" id="resumeError"></p>
+            </h2>
+            <p class="hint" id="sentThisWeek"></p>
+            <dl class="channel-states">
+                <div><dt>{{ icon("mail") }}البريد</dt><dd id="emailState"></dd></div>
+                <div><dt>{{ icon("telegram") }}تيليجرام</dt><dd><span id="telegramState"></span> <a href="#telegramHeading" id="linkShortcut" hidden>اربطه الآن</a></dd></div>
+            </dl>
+            <p class="hint" id="verifyHint" hidden>افتح رسالة التأكيد لتفعيل البريد. إن انتهت صلاحيتها، <a href="/#subscribe" target="_blank" rel="noopener noreferrer">اشترك بالبريد نفسه</a> لطلب رابط جديد.</p>
+            <div id="resumeSection" hidden>
+                <p class="hint" id="resumeHint"></p>
+                <button type="button" class="button button--primary" id="resumeButton">استأنف التنبيهات</button>
+            </div>
+            <div id="stopSection">
+                <button type="button" class="button button--quiet" id="stopButton">أوقف كل التنبيهات</button>
+            </div>
+            <p class="form-error" role="alert" id="accountError"></p>
+            <p class="form-success" role="status" id="accountMessage"></p>
         </section>
 
-        <form id="settingsForm" novalidate aria-label="إعدادات التنبيهات">
-            <section class="prefs-section" aria-labelledby="channelsHeading">
-                <h2 id="channelsHeading">طريقة الاستلام</h2>
-                {{ channels_field() }}
-                <div class="telegram-state">
-                    <div class="actions" id="telegramLinked" hidden>
-                        <p>{{ icon("check") }} تيليجرام مرتبط بحسابك.</p>
-                        <button type="button" class="button button--quiet" id="telegramUnlink">افصل تيليجرام</button>
-                    </div>
-                    <p class="form-error" role="alert" id="telegramError"></p>
-                    <div id="telegramNotLinked" hidden>
-                        <p class="hint">لم تربط تيليجرام بعد. اربطه في خطوة واحدة.</p>
-                        {{ telegram_button(id="telegramLink") }}
+        <form id="settingsForm" method="post" action="/api/preferences" novalidate aria-labelledby="settingsHeading">
+            <div class="prefs-title">
+                <h2 id="settingsHeading">اختياراتي</h2>
+                <a id="draftNotice" href="#saveSettings" hidden>تغييرات لم تُحفظ</a>
+            </div>
+            {{ channels_field() }}
+            {{ email_delivery_field() }}
+            <section class="telegram-state" aria-labelledby="telegramHeading">
+                <h3 id="telegramHeading" tabindex="-1">ربط تيليجرام</h3>
+                <div id="telegramLinked" hidden>
+                    <p class="hint">حسابك مرتبط. فصل تيليجرام يوقف تنبيهاته فورًا دون تغيير اختياراتك على هذه الصفحة.</p>
+                    <button type="button" class="button button--quiet" id="telegramUnlink">افصل تيليجرام</button>
+                </div>
+                <div id="telegramNotLinked" hidden>
+                    <p class="hint">افتح المحادثة واضغط «بدء»، ثم عُد هنا للتحقق من الربط. استخدم أحدث رابط فقط. الربط يفعّل اختيار تيليجرام في حسابك.</p>
+                    <div class="actions">
+                        {{ telegram_button(id="telegramLink", variant="quiet") }}
+                        <button type="button" class="button button--quiet" id="telegramRefresh">تحقّق من الربط</button>
                     </div>
                 </div>
-                {{ email_delivery_field() }}
+                <p class="hint" id="telegramUnavailable" hidden>رابط تيليجرام غير متاح حاليًا. يمكنك اختيار البريد وحفظ التغييرات.</p>
+                <p class="form-error" role="alert" id="telegramError"></p>
+                <p class="form-success" role="status" id="telegramMessage"></p>
             </section>
-
-            <section class="prefs-section" aria-labelledby="topicsHeading">
-                <h2 id="topicsHeading">ما يصلك</h2>
-                {{ categories_field(max_categories) }}
-                {{ smart_filters_field() }}
-            </section>
-
-            {{ form_status() }}
-            <button type="submit" class="button button--primary button--wide">احفظ التغييرات</button>
+            {{ categories_field(max_categories) }}
+            {{ smart_filters_field() }}
+            <div class="save-settings">
+                <p class="hint" id="saveHint"></p>
+                {{ form_status() }}
+                <button id="saveSettings" type="submit" class="button button--primary">احفظ التغييرات</button>
+            </div>
         </form>
 
-        <section class="prefs-section" aria-labelledby="clientsHeading">
-            <h2 id="clientsHeading">عملاؤك السابقون</h2>
-            <p class="hint">أضف رابط ملف عميل عملت معه، وستصلك كل مشاريعه الجديدة من أي تصنيف.</p>
-            <form id="clientForm" class="client-form" novalidate aria-labelledby="clientsHeading">
+        <section class="clients" aria-labelledby="clientsHeading">
+            <h2 id="clientsHeading" tabindex="-1">متابعة العملاء السابقين</h2>
+            <p>{{ followed_client_note }} ينطبق ذلك حتى لو تضمّن العنوان كلمة استبعدتها. وقد تصلك هذه التنبيهات قبل موعد الملخّص.</p>
+            <p class="hint">يمكنك متابعة حتى {{ max_clients }} عميلًا. تُحفظ تغييرات هذه القائمة فورًا.</p>
+            <p id="clientsPaused" hidden>استأنف التنبيهات أولًا لإضافة عميل أو تعديل اسمه.</p>
+            <form id="clientForm" class="client-form" method="post" action="/api/preferences/clients" novalidate aria-labelledby="clientsHeading">
                 <div class="field">
-                    <label for="clientUrl">رابط ملف العميل</label>
-                    <input type="url" id="clientUrl" name="profile_url" required dir="ltr"
+                    <label for="clientUrl">رابط ملف العميل على مستقل</label>
+                    <input type="url" id="clientUrl" name="profile_url" required dir="ltr" minlength="8" maxlength="500"
                            placeholder="https://mostaql.com/u/username" autocomplete="off"
                            autocapitalize="none" autocorrect="off" spellcheck="false" data-error="clientError">
                     <p class="field-error" id="clientError" hidden></p>
                 </div>
                 <div class="field">
-                    <label for="clientLabel">اسم يذكّرك به (اختياري)</label>
-                    <input type="text" id="clientLabel" name="label" maxlength="120" autocomplete="off">
+                    <label for="clientLabel">اسم اختياري، حتى 120 حرفًا</label>
+                    <input type="text" id="clientLabel" name="label" maxlength="120" autocomplete="off" dir="auto">
                 </div>
-                <button type="submit" class="button button--quiet">أضف العميل</button>
+                <button type="submit" class="button button--quiet" id="clientSave">احفظ العميل</button>
             </form>
+            <p class="hint">للتعديل، احفظ الرابط نفسه مع اسم جديد أو اترك الاسم فارغًا لمسحه.</p>
+            <p class="form-error" role="alert" id="clientAddError"></p>
+            <p class="form-success" role="status" id="clientStatus"></p>
             <ul class="client-list" id="clientList"></ul>
-            <p class="hint" id="clientEmpty" hidden>لم تضف عملاء بعد.</p>
-            <p class="visually-hidden" role="status" id="clientStatus"></p>
-        </section>
-
-        <section class="prefs-section" aria-labelledby="stopHeading" id="stopSection">
-            <h2 id="stopHeading">إيقاف التنبيهات</h2>
-            <p class="hint">توقف كل الرسائل على البريد وتيليجرام، وتبقى اختياراتك محفوظة.</p>
-            <button type="button" class="button button--danger" id="stopButton">ألغِ الاشتراك</button>
-            <p class="form-error" role="alert" id="stopError"></p>
+            <p class="hint" id="clientEmpty" hidden>لم تتابع أي عميل بعد.</p>
         </section>
     </div>
 </div>
 
 <dialog id="stopDialog" aria-labelledby="stopTitle" closedby="any">
-    <h2 id="stopTitle">إلغاء الاشتراك من كل التنبيهات؟</h2>
-    <p>لن تصلك مشاريع على البريد أو تيليجرام. يمكنك إعادتها من هذه الصفحة.</p>
+    <h1 id="stopTitle">هل تريد إيقاف كل التنبيهات؟</h1>
+    <p>ستتوقف رسائل البريد وتيليجرام معًا. نحتفظ باختياراتك المحفوظة، ويمكنك استئناف التنبيهات من هنا.</p>
     <form method="dialog" class="actions">
-        <button value="keep" class="button button--primary" autofocus>لا، أبقني مشتركًا</button>
-        <button value="stop" class="button button--danger">نعم، ألغِ الاشتراك</button>
+        <button value="keep" class="button button--primary" autofocus>تراجع</button>
+        <button value="stop" class="button button--danger">أوقف كل التنبيهات</button>
     </form>
 </dialog>
 {% endif %}

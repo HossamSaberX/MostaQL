@@ -1,56 +1,52 @@
 {% extends "base.html" %}
 {% from "_macros.html" import status_panel, telegram_button %}
 
-{% block referrer %}no-referrer{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block content %}
 {% set state = status or request.query_params.get("status") %}
-{% if state == "success" %}
-    {% call status_panel("success", "check", "تم تأكيد بريدك") %}
+{% if status in ("success", "already_verified") %}
+    {% call status_panel("success", "check", "تأكّد بريدك الإلكتروني" if status == "success" else "بريدك مؤكّد من قبل") %}
         {% if paused %}
-            <p>التنبيهات متوقفة الآن. أعد تفعيلها من صفحة إدارة التنبيهات.</p>
-        {% else %}
-            <p>ستصلك المشاريع الجديدة في التصنيفات التي اخترتها.</p>
+            <p>كل التنبيهات متوقفة. افتح إعداداتك لاستئنافها عندما تريد.</p>
+        {% elif manage_link %}
+            <p>يمكنك الآن تعديل تصنيفاتك وطرق الاستلام ومتابعة عملاء سبق أن تعاملت معهم.</p>
         {% endif %}
-        {% if telegram_link %}
-            {% if relink_telegram %}
-                <p class="hint">لحماية حسابك، اربط تيليجرام من جديد بالزر أدناه.</p>
+        {% if relink_telegram %}
+            <p>لحماية حسابك، فصلنا تيليجرام عند تأكيد البريد. اربطه من جديد إذا أردت استلام التنبيهات عليه.</p>
+        {% elif telegram_link %}
+            <p>لتفعيل تنبيهات تيليجرام، افتح المحادثة واضغط على «بدء».</p>
+        {% endif %}
+        <div class="actions">
+            {% if manage_link %}
+                <a class="button button--primary" href="{{ manage_link }}">{{ "إدارة التنبيهات لاستئنافها" if paused else manage_label }}</a>
             {% else %}
-                <p class="hint">اربط تيليجرام لتصلك التنبيهات على هاتفك أيضًا.</p>
+                <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابط الإدارة</a>
             {% endif %}
-            {{ telegram_button(telegram_link) }}
-        {% elif manage_link %}
-            <a class="button button--primary" href="{{ manage_link }}">إدارة التنبيهات</a>
-        {% endif %}
-    {% endcall %}
-{% elif state == "already_verified" %}
-    {% call status_panel("success", "check", "بريدك مؤكد من قبل") %}
-        {% if paused %}
-            <p>التنبيهات متوقفة الآن. أعد تفعيلها من صفحة إدارة التنبيهات.</p>
-        {% else %}
-            <p>لا حاجة لفعل شيء. التنبيهات تعمل.</p>
-        {% endif %}
-        {% if telegram_link %}
-            {{ telegram_button(telegram_link) }}
-        {% elif manage_link %}
-            <a class="button button--primary" href="{{ manage_link }}">إدارة التنبيهات</a>
-        {% endif %}
+            {% if telegram_link %}
+                {{ telegram_button(telegram_link, "أعد ربط تيليجرام" if relink_telegram else "اربط تيليجرام", variant="quiet") }}
+            {% endif %}
+        </div>
     {% endcall %}
 {% elif state == "expired" %}
-    {% call status_panel("warning", "clock", "انتهت صلاحية الرابط") %}
-        <p>روابط التأكيد تعمل لوقت محدود. اشترك بالبريد نفسه وسنرسل لك رابطًا جديدًا.</p>
-        <a class="button button--primary" href="/#subscribe">اطلب رابطًا جديدًا</a>
+    {% call status_panel("warning", "clock", "انتهت صلاحية رابط التأكيد") %}
+        <p>اشترك بالبريد نفسه لطلب رابط تأكيد جديد. سنحتفظ باختياراتك السابقة.</p>
+        <a class="button button--primary" href="/#subscribe">اطلب رابط تأكيد جديدًا</a>
     {% endcall %}
 {% elif state == "invalid" %}
-    {% call status_panel("error", "alert", "الرابط استُخدم أو لم يعد صالحًا") %}
-        <p>إن كنت أكدت بريدك بهذا الرابط من قبل فلا حاجة لفعل شيء، فرابط إدارة التنبيهات يصلك مع رسائلنا. ويمكنك أن تطلبه ببريدك، أو أن <a href="/#subscribe">تشترك من جديد</a>.</p>
-        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابط إدارة التنبيهات</a>
+    {% call status_panel("error", "alert", "رابط التأكيد غير صالح") %}
+        <p>ربما استخدمت هذا الرابط من قبل. اطلب رابط الإدارة لمراجعة حالة بريدك، أو <a href="/#subscribe">اشترك بالبريد نفسه</a> لطلب تأكيد جديد.</p>
+        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابط الإدارة</a>
+    {% endcall %}
+{% elif not status and state in ("success", "already_verified") %}
+    {% call status_panel("info", "mail", "راجع حالة بريدك") %}
+        <p>هذا رابط قديم. افتح رابط التأكيد في أحدث رسالة منّا، أو اطلب رابط الإدارة للتحقق من حالة بريدك.</p>
+        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابط الإدارة</a>
     {% endcall %}
 {% else %}
-    {% call status_panel("error", "alert", "تعذر تأكيد بريدك") %}
-        <p>حدث خطأ عندنا. افتح الرابط مرة أخرى بعد قليل.</p>
-        <a class="button button--primary" href="/">الصفحة الرئيسية</a>
+    {% call status_panel("error", "alert", "تعذّر تأكيد بريدك") %}
+        <p>افتح رابط التأكيد في آخر رسالة منّا بعد قليل. يمكنك أيضًا طلب رابط الإدارة لمراجعة حالة حسابك.</p>
+        <a class="button button--primary" href="/unsubscribe-request.html">اطلب رابط الإدارة</a>
     {% endcall %}
 {% endif %}
 {% endblock %}

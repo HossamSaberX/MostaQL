@@ -27,16 +27,22 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   if (!response.ok) {
     if (response.status === 429) throw new Error(TOO_MANY);
-    throw new Error(typeof data?.detail === 'string' ? data.detail : SERVER_ERROR);
+    const message = data?.errors?.some((error) => error.loc?.includes('email'))
+      ? 'راجع عنوان البريد الإلكتروني واكتبه كاملًا.'
+      : typeof data?.detail === 'string' ? data.detail : SERVER_ERROR;
+    throw new Error(message);
   }
-  return data ?? {};
+  if (!data || typeof data !== 'object') throw new Error(SERVER_ERROR);
+  return data;
 }
 
 /** Put text in a live region so it is announced even when the same words repeat. */
+const announcements = new WeakMap();
 export function say(element, text) {
   if (!element) return;
+  clearTimeout(announcements.get(element));
   element.textContent = '';
-  if (text) setTimeout(() => { element.textContent = text; }, 50);
+  if (text) announcements.set(element, setTimeout(() => { element.textContent = text; }, 50));
 }
 
 /** The error and success lines of a form (see the form_status macro). */
@@ -44,9 +50,9 @@ export function formStatus(form) {
   const error = form.querySelector('[data-form-error]');
   const success = form.querySelector('[data-form-success]');
   return {
-    error(text) { success.textContent = ''; say(error, text); },
-    success(text) { error.textContent = ''; say(success, text); },
-    clear() { error.textContent = ''; success.textContent = ''; },
+    error(text) { say(success, ''); say(error, text); },
+    success(text) { say(error, ''); say(success, text); },
+    clear() { say(error, ''); say(success, ''); },
   };
 }
 
@@ -58,6 +64,7 @@ export function busy(button, on, label) {
     button.disabled = true;
   } else {
     if (button.dataset.label) button.textContent = button.dataset.label;
+    delete button.dataset.label;
     button.disabled = false;
   }
 }
@@ -120,7 +127,8 @@ function focusControl(control) {
   control.closest('details')?.setAttribute('open', '');
   const target = isField(control)
     ? control
-    : [...control.querySelectorAll('input:not(:disabled)')].find((input) => !input.closest('[hidden]'));
+    : control.querySelector('[data-retry]:not([hidden]):enabled')
+      || [...control.querySelectorAll('input:not(:disabled)')].find((input) => !input.closest('[hidden]'));
   (target || control).focus();
 }
 
@@ -133,7 +141,8 @@ export function validator(rules) {
   const edited = new WeakSet();
   for (const { control, check } of rules) {
     if (isField(control)) control.setAttribute('aria-invalid', 'false');
-    const recheck = () => {
+    const recheck = (event) => {
+      if (event.target.type === 'search') return;
       edited.add(control);
       if (!check()) clearFieldError(control);
     };
@@ -186,19 +195,50 @@ export function channelsRule(form) {
 export function categoriesRule(picker) {
   return {
     control: picker.field,
-    check: () => (picker.selected().length ? '' : 'اختر تصنيفًا واحدًا على الأقل.'),
+    check: () => picker.problem() || (picker.selected().length ? '' : 'اختر تصنيفًا واحدًا على الأقل.'),
   };
 }
 
-export function numberRules(form) {
-  return [...form.querySelectorAll('input[type="number"]')].map((input) => ({
+// Keep comparison keys in step with services/text.py. Submit the original spelling.
+function normalized(value) {
+  return value.toLowerCase().replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+}
+
+function wordsError(value) {
+  if ([...value].length > 2000) return 'اختصر القائمة إلى 2000 حرف أو أقل.';
+  const seen = new Set();
+  for (const entry of value.split(/[\n\r,،;؛]+/)) {
+    const word = entry.trim();
+    const key = normalized(word);
+    if (!word || seen.has(key)) continue;
+    if ([...word].length > 40) return 'اختصر كل عبارة إلى 40 حرفًا أو أقل.';
+    seen.add(key);
+  }
+  return seen.size > 20 ? 'اختر 20 كلمة أو عبارة مختلفة على الأكثر.' : '';
+}
+
+export function filterRules(form) {
+  form.querySelector('.filters').addEventListener('input', () => updateFilterCount(form));
+  updateFilterCount(form);
+  return [...form.querySelectorAll('.filters [data-error]')].map((input) => ({
     control: input,
     check() {
-      const { badInput, rangeOverflow, rangeUnderflow } = input.validity;
+      if (input.type === 'textarea') return wordsError(input.value);
+      const { badInput, rangeOverflow, rangeUnderflow, stepMismatch } = input.validity;
+      if (input.step === '1' && (badInput || rangeUnderflow || stepMismatch)) return 'اكتب عدد دقائق صحيحًا، دقيقة واحدة على الأقل.';
       if (!(badInput || rangeOverflow || rangeUnderflow)) return '';
       return input.max ? `اكتب رقمًا من ${input.min} إلى ${input.max}.` : `اكتب رقمًا لا يقل عن ${input.min}.`;
     },
   }));
+}
+
+function updateFilterCount(form) {
+  const filters = form.querySelector('.filters');
+  const active = [...filters.querySelectorAll('input, textarea')].filter((control) =>
+    control.type === 'checkbox' ? control.checked : control.value.trim()
+  );
+  filters.dataset.active = String(active.length);
+  filters.querySelector('[data-filter-count]').textContent = active.length ? `الشروط المحددة ${active.length}` : 'اختياري';
 }
 
 // ---- the settings form (shared by home and preferences) -----------------------------------
@@ -231,14 +271,24 @@ export function fillSettings(form, data) {
   for (const name of CHECKBOXES) fields[name].checked = Boolean(data[name]);
   for (const name of NUMBERS) fields[name].value = data[name] ?? '';
   for (const name of WORD_LISTS) fields[name].value = data[name] ?? '';
+  updateFilterCount(form);
 }
 
 /** Show the email-timing choice only while email is checked. Returns the sync function. */
 export function linkEmailDelivery(form) {
   const email = form.elements.receive_email;
   const group = form.querySelector('[data-email-delivery]');
-  const sync = () => { group.hidden = !email.checked; };
+  const notes = {
+    instant: 'نفصل بين رسائل المشاريع العادية بعشر دقائق على الأقل.',
+    hourly: 'نجمع المشاريع لمدة ساعة تبدأ من أول مشروع مطابق.',
+    daily: 'نرسل الملخّص في الأيام التي نجد فيها مشاريع مطابقة.',
+  };
+  const sync = () => {
+    group.hidden = !email.checked;
+    group.querySelector('[data-delivery-note]').textContent = notes[form.elements.email_delivery.value];
+  };
   email.addEventListener('change', sync);
+  group.addEventListener('change', sync);
   sync();
   return sync;
 }
@@ -252,22 +302,28 @@ export function categoryPicker(field) {
   const search = field.querySelector('input[type="search"]');
   const empty = field.querySelector('[data-search-empty]');
   const counter = field.querySelector('output');
+  const message = field.querySelector('[data-catalog-status]');
+  const retry = field.querySelector('[data-retry]');
   let wanted = new Set();
+  let loaded = false;
 
   const inputs = () => [...chips.querySelectorAll('input')];
-  const selected = () => inputs().filter((input) => input.checked).map((input) => Number(input.value));
+  const selected = () => [...wanted];
+  const categoryNames = new Map();
+  const names = () => selected().map((id) => categoryNames.get(id)).filter(Boolean);
 
   function update() {
-    const count = selected().length;
+    const count = wanted.size;
     counter.textContent = count >= max ? `${count} من ${max} (الحد الأقصى)` : `${count} من ${max}`;
     for (const input of inputs()) input.disabled = !input.checked && count >= max;
   }
 
   function filter() {
-    const query = search.value.trim().toLocaleLowerCase('ar');
+    if (!loaded) return;
+    const query = normalized(search.value.trim());
     let visible = 0;
     for (const chip of chips.querySelectorAll('.chip')) {
-      const show = !query || chip.textContent.toLocaleLowerCase('ar').includes(query);
+      const show = !query || normalized(chip.textContent).includes(query);
       chip.hidden = !show;
       if (show) visible += 1;
     }
@@ -284,34 +340,84 @@ export function categoryPicker(field) {
     input.checked = wanted.has(category.id);
     const name = document.createElement('span');
     name.textContent = category.name;
+    name.dir = 'auto';
     label.append(input, name);
     return label;
   }
 
-  chips.addEventListener('change', update);
+  chips.addEventListener('change', ({ target }) => {
+    const id = Number(target.value);
+    if (target.checked) wanted.add(id);
+    else wanted.delete(id);
+    update();
+  });
   search.addEventListener('input', filter);
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) event.preventDefault();
+  });
+  // A virtual keyboard may submit without sending a keydown. IMEs need the
+  // Enter keystroke to commit their text, but must never submit the form.
+  field.form.addEventListener('submit', (event) => {
+    if (document.activeElement !== search) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
 
-  api('/categories')
-    .then((categories) => {
+  function showRetry(text) {
+    message.textContent = text;
+    retry.hidden = false;
+    retry.disabled = false;
+  }
+
+  function checkCatalog() {
+    if (!loaded) return;
+    if (names().length < wanted.size) {
+      showRetry('بعض التصنيفات المختارة غير متاحة. أعد تحميل القائمة للاحتفاظ باختياراتك.');
+    } else {
+      retry.hidden = true;
+      message.textContent = '';
+      clearFieldError(field);
+    }
+  }
+
+  async function load() {
+    const retrying = !retry.hidden;
+    retry.disabled = true;
+    message.textContent = 'جارٍ تحميل التصنيفات…';
+    try {
+      const categories = await api('/categories');
+      if (!Array.isArray(categories)) throw new Error(SERVER_ERROR);
       if (!categories.length) {
-        chips.querySelector('p').textContent = 'لا توجد تصنيفات الآن. حدّث الصفحة بعد قليل.';
+        showRetry('قائمة التصنيفات فارغة الآن. حاول بعد قليل.');
         return;
       }
+      categoryNames.clear();
+      for (const category of categories) categoryNames.set(category.id, category.name);
       chips.replaceChildren(...categories.map(chip));
+      loaded = true;
       update();
       filter();
-    })
-    .catch(() => {
-      chips.querySelector('p').textContent = 'تعذر تحميل التصنيفات. حدّث الصفحة.';
-    });
+      checkCatalog();
+      field.dispatchEvent(new Event('catalog', { bubbles: true }));
+    } catch {
+      showRetry('تعذّر تحميل التصنيفات. تحقق من اتصالك وأعد المحاولة.');
+    } finally {
+      if (retrying && document.activeElement === document.body) (retry.hidden ? search : retry).focus();
+    }
+  }
+  retry.addEventListener('click', load);
+  load();
 
   return {
     field,
     selected,
+    names,
+    problem: () => !retry.hidden ? 'أعد تحميل التصنيفات للمتابعة.' : !loaded ? 'انتظر اكتمال تحميل التصنيفات.' : '',
     set(ids) {
       wanted = new Set(ids.map(Number));
       for (const input of inputs()) input.checked = wanted.has(Number(input.value));
       update();
+      checkCatalog();
     },
   };
 }

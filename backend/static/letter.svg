@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <style>
+    :root { color:#133b34; --insert:#b63a22; --fold:#ffad79 }
+    @media(prefers-color-scheme:dark) {
+      :root { color:#f8f2de; --insert:#ff8569; --fold:#ffe3b9 }
+    }
+  </style>
+  <path fill="var(--insert)" d="M11 5h30l12 12v6L32 37 11 23z"/>
+  <path fill="var(--fold)" d="M41 5v12h12z"/>
+  <path fill="#faf7ef" d="m17 18 5-5 5 5-5 5zm11 0 5-5 5 5-5 5z"/>
+  <path fill="currentColor" d="M2 22 28 40 2 57zm60 0L36 40l26 17zM6 60l26-17 26 17z"/>
+</svg>

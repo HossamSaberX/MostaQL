@@ -1,0 +1,322 @@
+/* Shared inputs. Labels keep native targets, including the entire checklist row. */
+.field {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.field > legend,
+.field > label:not(.picker-search) {
+  display: block;
+  padding: 0;
+  margin-block-end: .55rem;
+  font-weight: 600;
+}
+.field :where(input:not([type="checkbox"], [type="radio"]), textarea) {
+  display: block;
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 2.875rem;
+  padding: .5rem .85rem;
+  border: 1px solid var(--edge, var(--muted));
+  border-radius: var(--radius-small, .375rem);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.field :where(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.field :where(input, textarea):hover { border-color: var(--ink); }
+.field :where(input, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+.field textarea { resize: vertical; min-block-size: 5rem; }
+.field :where(input[type="checkbox"], input[type="radio"]) {
+  flex: none;
+  margin: 0;
+  block-size: 1.125rem;
+  inline-size: 1.125rem;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+@media (forced-colors: none) {
+  .field input[type="checkbox"]:not(:checked) {
+    appearance: none;
+    background: var(--surface);
+    border: 1.5px solid var(--muted);
+    border-radius: .275rem;
+  }
+  .field label:hover input[type="checkbox"]:enabled:not(:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+.field .hint, .field-error { margin-block-start: .45rem; }
+.field-error, .form-error { color: var(--danger); }
+.form-success { color: var(--success); }
+.form-success, .form-error, .field-error {
+  font-weight: 500;
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+:is(.form-error, .form-success, [data-catalog-status]):empty,
+.chips:empty { margin: 0; position: absolute; }
+.field .legend-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  inline-size: 100%;
+  gap: .5rem;
+}
+.counter { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; font-weight: 500; }
+.picker-search { position: relative; display: block; }
+.picker-search .icon {
+  position: absolute;
+  inset-inline-start: .875rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.picker-search .search { padding-inline-start: 2.65rem; }
+[data-retry] { margin-block-start: .75rem; }
+.chips, .options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+.chips {
+  gap: 0 1rem;
+  margin-block-start: .625rem;
+}
+.chip, .option {
+  display: flex;
+  align-items: center;
+  min-block-size: 3rem;
+  gap: .65rem;
+  padding: .5rem .75rem;
+  cursor: pointer;
+  font-size: .9375rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.chip {
+  padding-inline: .4rem;
+  border-block-end: 1px solid var(--line);
+  text-wrap: pretty;
+}
+.option {
+  background: var(--surface);
+  border-radius: var(--radius-small, .375rem);
+  border: 1px solid var(--line);
+}
+.chip:has(:checked), .option:has(:checked) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  border-color: currentColor;
+}
+:where(.chip, .option):has(:disabled) { cursor: not-allowed; color: var(--muted); }
+:where(.chip, .option):has(:focus-visible) {
+  outline: 2px solid var(--focus, var(--ink));
+  outline-offset: 1px;
+  position: relative;
+}
+@media (hover: hover) {
+  :is(.chip, .option):hover:has(:enabled:not(:checked)), .filters summary:hover { background: var(--soft); }
+}
+:where(.chip, .option):active { border-color: var(--ink); }
+.option-text { display: flex; align-items: center; gap: .45rem; }
+.options--stack, .options--delivery { grid-template-columns: 1fr; }
+.options--stack .option, .options--delivery .option {
+  min-block-size: 2.75rem;
+  padding-block: .375rem;
+}
+.filters {
+  border-block: 1px solid var(--line);
+  min-inline-size: 0;
+}
+.filters summary {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  padding-block: .875rem;
+  cursor: pointer;
+  list-style: none;
+}
+.filters summary::-webkit-details-marker { display: none; }
+.filters-title { font-weight: 600; }
+.filters summary .icon { margin-inline-start: auto; }
+.filters[open] summary .icon { transform: rotate(180deg); }
+.filters-body, .word-fields, .number-fields {
+  display: grid;
+  gap: 1rem;
+}
+.filters-body { padding-block: .25rem 1.5rem; }
+.word-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.number-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.filters-body .field > label { font-size: .9375rem; }
+.unit-input { position: relative; display: block; }
+.unit-input input { padding-right: 3.25rem; font-variant-numeric: tabular-nums; }
+.unit {
+  position: absolute;
+  inset-inline-start: .875rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: .875rem;
+  pointer-events: none;
+}
+@media (max-width: 32rem) {
+  .chips { column-gap: .5rem; }
+  .chip, .option { padding: .4rem .25rem; font-size: .875rem; gap: .5rem; line-height: 1.5; }
+  .option { padding-inline: .625rem; }
+  .option-text { gap: .375rem; }
+  .options--delivery .option, .options--stack .option { font-size: .9375rem; }
+  .number-fields { grid-template-columns: 1fr; }
+}
+@media (max-width: 22rem) {
+  .chips, .options { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Results, account access and one-click mail settings. */
+.status-panel {
+  inline-size: min(100%, 35rem);
+  margin-inline: auto;
+  margin-block: clamp(1rem, 8vh, 5rem);
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  overflow-wrap: anywhere;
+  font-size: 1.0625rem;
+}
+.status-panel h1 { font-family: var(--display); font-size: 2.375rem; }
+.status-panel .actions { margin-block-start: .625rem; }
+.status-panel .early-link { justify-items: start; }
+.status-icon { color: var(--accent); display: flex; font-size: 2rem; }
+.status-icon--success { color: var(--success); }
+.status-icon--error { color: var(--danger); }
+.status-icon .icon { stroke-width: 1.5; }
+.request-form {
+  inline-size: 100%;
+  display: grid;
+  gap: 1rem;
+  padding-block: 1.5rem .5rem;
+  border-block-start: 1px solid var(--line);
+}
+@media (max-width: 32rem) {
+  .status-panel h1 { font-size: 2rem; }
+  .status-panel .actions, .status-panel .button { inline-size: 100%; }
+}
+
+/* The right column reports saved delivery state. The adjacent form is a draft. */
+.page--preferences { max-inline-size: 65rem; }
+.prefs-head, .prefs-title, .prefs-head nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem 1.25rem;
+}
+.prefs-head { padding-block-end: 1.5rem; border-block-end: 1px solid var(--line); margin-block-end: 2rem; }
+.prefs-head h1 { font-size: 2.5rem; }
+.prefs-head bdi { color: var(--muted); }
+.prefs-head nav a, #draftNotice {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  font-size: .9375rem;
+}
+#prefsBody {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  gap: 2.25rem clamp(2.5rem, 6vw, 6rem);
+  align-items: start;
+}
+.account-state { min-inline-size: 0; }
+#statusBadge {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-block-end: .5rem;
+  font-size: 1.125rem;
+}
+#statusBadge [data-state] { display: flex; color: var(--accent); }
+#statusBadge [data-state="active"] { color: var(--success); }
+.channel-states { margin-block: 1rem; }
+.channel-states div, .channel-states dt {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.channel-states div {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-block: .625rem;
+  border-block-end: 1px solid var(--line);
+}
+.channel-states dd { margin: 0; font-size: .9rem; color: var(--muted); }
+#resumeSection .button, #verifyHint, #accountError, #accountMessage { margin-block: .75rem; }
+#settingsForm, .save-settings, .telegram-state, .clients { display: grid; min-inline-size: 0; gap: 1.5rem; }
+#settingsForm { scroll-margin-block-start: 1.5rem; }
+.prefs-title { min-block-size: 2.75rem; }
+.prefs-title h2, .clients h2 { font: 700 2rem/1.35 var(--display); }
+.save-settings, .telegram-state, .clients { gap: .625rem; }
+.telegram-state h3 { font-size: 1rem; font-weight: 600; }
+.telegram-state .actions, #telegramUnlink { margin-block-start: .75rem; }
+.save-settings { justify-items: start; }
+.clients {
+  grid-column: 2;
+  border-block-start: 3px double var(--line);
+  padding-block-start: 1.75rem;
+}
+#clientsHeading { scroll-margin-block-start: 2rem; }
+.client-form {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  margin-block-start: .5rem;
+}
+.client-form .button { justify-self: start; }
+.client-form .button:disabled:not([data-label]) { cursor: not-allowed; }
+.client-list { padding: 0; margin: 0; list-style: none; }
+.client-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  padding-block: .75rem;
+  align-items: center;
+  border-block-end: 1px solid var(--line);
+}
+.client-list a { text-align: right; overflow-wrap: anywhere; color: var(--ink); }
+.client-list .button { font-size: .875rem; padding: .5rem .75rem; min-block-size: 2.75rem; }
+.client-list .form-error { grid-column: 1 / -1; }
+#stopDialog {
+  inline-size: min(92%, 30rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--surface);
+}
+#stopDialog h1 { font-size: 1.875rem; }
+#stopDialog p { margin-block: .75rem 1.5rem; }
+#stopDialog:modal { overscroll-behavior: contain; }
+#stopDialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(5 25 21 / 60%);
+}
+@media (max-width: 50rem) {
+  .page--preferences { max-inline-size: 38rem; }
+  .prefs-head { margin-block-end: 1.25rem; padding-block-end: .625rem; }
+  .prefs-head h1 { font-size: 2.125rem; }
+  #prefsBody { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  .clients { grid-column: 1; }
+  #settingsForm { border-block-start: 1px solid var(--line); padding-block-start: 1.25rem; gap: 1.25rem; }
+}
+@media (max-width: 34rem) {
+  .client-form { grid-template-columns: minmax(0, 1fr); }
+  .prefs .button:not(.client-list .button) { inline-size: 100%; }
+  #stopDialog .button { inline-size: 100%; }
+}

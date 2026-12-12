@@ -13,9 +13,10 @@ ANNOUNCEMENT_TITLE = f"إعلان من {SERVICE_NAME}"
 GENERIC_ERROR = "حدث خطأ غير متوقع، يرجى المحاولة لاحقاً"
 UNAUTHORIZED = "غير مصرح"
 
-VIEW_PROJECT = "راجع المشروع وتقدّم الآن"
-MANAGE_ALERTS = "إدارة التنبيهات"
-EMAIL_UNSUBSCRIBE = "إلغاء الاشتراك من البريد"
+VIEW_PROJECT = "فتح المشروع على مستقل"
+MANAGE_ALERTS = "إدارة تنبيهاتي"
+EMAIL_UNSUBSCRIBE = "إيقاف تنبيهات البريد"
+FOLLOWED_CLIENT_NOTE = "تشمل المتابعة كل مشاريع هذا العميل، حتى خارج تصنيفاتك وشروطك."
 
 BOT_COMMANDS = (
     ("start", "ابدأ واربط حسابك"),
@@ -77,21 +78,32 @@ def job_facts(payload: Dict[str, Any]) -> List[Tuple[str, str]]:
             facts.append((label, str(value)))
 
     add("الميزانية", payload.get("budget"))
+    if payload.get("project_age_minutes") is not None:
+        add("عمر المشروع", _age(int(payload["project_age_minutes"])))
     add("معدل التوظيف", payload.get("hiring_rate"))
     add("مشاريع قيد التنفيذ", payload.get("projects_in_progress"))
     add("التواصلات الجارية", payload.get("ongoing_communications"))
-    add("التوثيق", payload.get("verification"))
-    if payload.get("project_age_minutes") is not None:
-        add("عمر المشروع", _age(int(payload["project_age_minutes"])))
+    add("توثيق العميل", payload.get("verification"))
     return facts
+
+
+def fact_direction(value: str) -> str:
+    """Isolate the entire USD range or percentage, including signs and separators."""
+    return "ltr" if value.startswith("$") or value.endswith("%") else "rtl"
+
+
+def fact_text(label: str, value: str) -> str:
+    if fact_direction(value) == "ltr":
+        value = f"\u2066{value}\u2069"
+    return f"{label}: {value}"
 
 
 def job_reason(payload: Dict[str, Any]) -> Optional[str]:
     """Why this person got this project, or None when we do not know."""
     if payload.get("followed_client"):
-        return f"عميل سابق تتابعه: {payload['followed_client']}"
+        return f"لأنك تتابع {payload['followed_client']}"
     if payload.get("category"):
-        return f"تصنيف تتابعه: {payload['category']}"
+        return f"لأنك تتابع تصنيف {payload['category']}"
     return None
 
 
@@ -130,4 +142,4 @@ def unsubscribe_request_url() -> str:
 
 def manage_button(token: str) -> Tuple[str, str]:
     """(label, url) of the Telegram button under alerts."""
-    return (f"⚙️ {MANAGE_ALERTS}", manage_url(token))
+    return (MANAGE_ALERTS, manage_url(token))

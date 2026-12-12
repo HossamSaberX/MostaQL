@@ -2,7 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-MostaQL is a specialized job scraping and notification system designed to monitor Mostaql.com for new freelance opportunities. It features intelligent polling, advanced filtering based on hiring rates, and a dual-channel notification system.
+[تنبيهات مستقل](https://mostaql.officerk.online/) is an independent Arabic alert service for freelancers who use Mostaql. Pick your categories and preview a sample alert before signing up. Get matching projects by email, Telegram or both. Follow a past client to hear about their next project even when it falls outside your filters.
+
+The [product brief](PRODUCT.md), [design guide](DESIGN.md) and [data map](docs/work/2026-12-12-identity/data-map.md) explain how selections turn into alerts.
 
 ## Features
 
@@ -79,7 +81,7 @@ MostaQL is a specialized job scraping and notification system designed to monito
 
 ### Follow clients from past work
 
-After confirming your email, click **إدارة التفضيلات والعملاء السابقين** on the confirmation page. You can also use the same button in any notification email. Then expand **عملائي السابقون** and add the client's Mostaql profile URL (for example, `https://mostaql.com/u/client-name`). The watcher uses the canonical client profile URL, so trailing slashes and profile sub-pages are handled consistently. The next project published by that client will notify you even when it belongs to a category you did not select.
+Open **إدارة تنبيهاتي** from the confirmation page or a project alert. If you need a new link, request one from the homepage using your email address. In the past clients section, add a Mostaql profile such as `https://mostaql.com/u/client-name`. The watcher uses the canonical profile URL. Add the same profile again to update its label. Matching projects from that client take priority, even if their titles contain an excluded word.
 
 The alert worker fetches Mostaql pages itself with a public HTTP request; it does not use the cookies or login state of your Chrome/in-app browser. Logging in can help you open a private client page manually, but signing in or out will not turn server-side alerts on or off.
 

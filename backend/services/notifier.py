@@ -35,7 +35,10 @@ from backend.services.notification_queue import (
 )
 from backend.services.client_tracking import client_profile_key
 from backend.services.messages import (
+    FOLLOWED_CLIENT_NOTE,
+    SERVICE_NAME,
     count_projects,
+    fact_text,
     job_facts,
     job_reason,
     manage_button,
@@ -201,7 +204,7 @@ def _build_job_payload(
     max_budget = _format_amount(job.budget_max_usd)
     budget = None
     if min_budget and max_budget:
-        budget = f"${min_budget} - ${max_budget}" if min_budget != max_budget else f"${max_budget}"
+        budget = f"${min_budget} – ${max_budget}" if min_budget != max_budget else f"${max_budget}"
 
     payload = {
         "title": job.title,
@@ -220,20 +223,22 @@ def _build_job_payload(
     return payload
 
 
-def _telegram_project(payload: Dict[str, Any]) -> str:
+def _telegram_project(payload: Dict[str, Any], *, explain_following: bool = False) -> str:
     title = escape(str(payload["title"])[:TELEGRAM_TITLE_LENGTH])
     link = escape(str(payload["url"]), quote=True)
     lines = [f'\u200F<b><a href="{link}">{title}</a></b>']
-    lines += [f"{escape(label)}: {escape(value)}" for label, value in job_facts(payload)]
     reason = job_reason(payload)
     if reason:
-        lines.append(f"<i>{escape(reason)}</i>")
+        lines.append(escape(reason))
+    if explain_following and payload.get("followed_client"):
+        lines.append(escape(FOLLOWED_CLIENT_NOTE))
+    lines.extend(escape(fact_text(label, value)) for label, value in job_facts(payload))
     return "\n".join(lines)
 
 
 def _telegram_more_line(count: int) -> str:
     link = escape(projects_url(), quote=True)
-    return f'<a href="{link}">{escape(more_projects(count))}</a>'
+    return f'{escape(more_projects(count))} · <a href="{link}">تصفّح مشاريع مستقل</a>'
 
 
 def render_telegram_alert(
@@ -253,22 +258,29 @@ def render_telegram_alert(
     if not ordered:
         return []
 
-    pages: List[List[str]] = [[f"<b>{count_projects(len(ordered))}</b>"]]
+    heading = f"<b>{count_projects(len(ordered))}</b> · {SERVICE_NAME}"
+    pages: List[List[str]] = [[heading]]
     projects = [0]  # projects on each page (the first page also holds the heading)
     left_out = 0
-    for payload in ordered:
-        if left_out:
+    for index, payload in enumerate(ordered):
+        limit = TELEGRAM_MESSAGE_LIMIT - (len(heading) + 2 if not projects[0] else 0)
+        # Followed clients come first. Explain their exception once per bulletin.
+        explain = not projects[0] and bool(payload.get("followed_client"))
+        block = _telegram_project(payload, explain_following=explain)
+        if explain and len(block) > limit:
+            block = _telegram_project(payload)
+        if len(block) > limit:
+            # Never cut a URL or an HTML entity in half. Count it with the other omitted projects.
             left_out += 1
             continue
-        block = _telegram_project(payload)
         page_is_full = (
             projects[-1] >= per_message
             or len("\n\n".join(pages[-1])) + 2 + len(block) > TELEGRAM_MESSAGE_LIMIT
         )
         if projects[-1] and page_is_full:
             if len(pages) == max_messages:
-                left_out += 1
-                continue
+                left_out += len(ordered) - index
+                break
             pages.append([])
             projects.append(0)
         pages[-1].append(block)
@@ -276,7 +288,7 @@ def render_telegram_alert(
 
     if left_out:
         # Make room for the "and N more" line by moving projects from the end of the last message.
-        while projects[-1] > 1 and len("\n\n".join(pages[-1])) + 2 + len(_telegram_more_line(left_out)) > TELEGRAM_MESSAGE_LIMIT:
+        while projects[-1] and len("\n\n".join(pages[-1])) + 2 + len(_telegram_more_line(left_out)) > TELEGRAM_MESSAGE_LIMIT:
             pages[-1].pop()
             projects[-1] -= 1
             left_out += 1
